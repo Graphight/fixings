@@ -63,7 +63,8 @@ The pane follows the last `.html` file the session wrote or edited that holds th
 `/explainer-page-checks` opens a side pane that requests 60 columns; the engine may grant fewer, and a width you have dragged wins.
 The page is re-read after every `Write` or `Edit` of an `.html` file, after a `Bash` call whose command names the followed file, after an `Artifact` publish, and on `/explainer-page-checks`.
 On Desktop the pane draws a title block, the counts as coloured chips, and one row per check with its notes indented under it.
-The pane opens by itself when `explainer-page` starts, on `skill.prompt`, for a typed `/explainer-page` and for the model's `Skill` call.
+The pane opens by itself when `explainer-page` starts: on a typed `/explainer-page` at `prompt.submit`, and on the model's `Skill` call once it returns with no deny or error.
+It does not hook `skill.prompt`, because on an Enterprise plan the managed `cc-plugin-sec-default` plugin, seated first in the chain since Claude Code 2.1.316, passes that event to the core before any user-installed plugin's hook runs.
 A `Skill` call in a terminal narrower than the 144 columns the engine needs for an unasked pane gets a toast saying to widen the terminal or run `/explainer-page-checks`; once the pane has been opened, the engine places it from 110 columns.
 
 ## Known limits
@@ -75,5 +76,6 @@ A `Skill` call in a terminal narrower than the 144 columns the engine needs for 
 
 ## What was checked
 
-`claude plugin test` runs five tests in `tests/`, covering a non-scaffold page, a page that fails every page check, a clean published page, the harness and publish rows going stale after an edit, and the pane opening when the skill expands, bare or namespaced; all five passed.
+`claude plugin test` runs five tests in `tests/`, covering a non-scaffold page, a page that fails every page check, a clean published page, the harness and publish rows going stale after an edit, and the pane opening on a `Skill` call or a typed command, bare or namespaced; all five passed.
 The pane was seen in a live session on 2026-11-04, after an `Edit` of a draft page in the tide-notes demo scenario, which is the screenshot above.
+Whether the pane opens on an Enterprise-plan machine where `cc-plugin-sec-default` is seated is still to be checked and recorded here.
