@@ -363,8 +363,18 @@ export const register: Register = on => {
     return { text: found === null ? 'No pull request on this branch.' : `#${found.number} in the panel.` }
   })
 
-  on('skill.prompt', async ($, e, next) => {
-    if (isReview(e.skill)) {
+  on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
+    const ran = await next(e)
+
+    if (ran.deny === undefined && ran.isError !== true && isReview(e.skill)) {
+      await startReview($)
+    }
+
+    return ran
+  })
+
+  on('prompt.submit', async ($, e, next) => {
+    if (e.command && isReview(e.command.name)) {
       await startReview($)
     }
 
