@@ -1,4 +1,5 @@
 import type { On } from 'claude-code'
+import type { Engine } from 'claude-code/testing'
 import { expect, mock, test } from 'claude-code/testing'
 
 import { wrapped } from '../hooks/register'
@@ -304,21 +305,20 @@ test('toasts a fallback when ship-plan starts and the timeline pane is not place
 
     return { value: undefined }
   })
-  on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
+  on('tool.call', () => ({ result: 'launched' }))
 
   await $.session.start(START)
-  const other = await $.skill.prompt({ skill: 'commit', text: 'c' })
-  const prompt = await $.skill.prompt({ skill: 'dot_files:ship-plan', text: 's' })
+  const other = await $.tool.call({ tool: 'Skill', skill: 'commit' })
+  const ship = await $.tool.call({ tool: 'Skill', skill: 'dot_files:ship-plan' })
 
-  expect({ other, prompt, toasts }).toEqual({
-    other: { text: 'c' },
-    prompt: { text: 's' },
+  expect({ other, ship, toasts }).toEqual({
+    other: { result: 'launched' },
+    ship: { result: 'launched' },
     toasts: ['Widen the terminal or run /plan-timeline'],
   })
 })
 
-test('opens the timeline when ship-plan expands, bare or namespaced, and not for another skill or a prompt naming it', async ($, on) => {
+test('opens the timeline when ship-plan starts by Skill call or typed command, bare or namespaced, and not for another skill, a refused call or a prompt naming it', async ($, on) => {
   const opened: unknown[] = []
   world(on, () => PLAN)
   on('ui.open', (_, e) => {
@@ -327,17 +327,22 @@ test('opens the timeline when ship-plan expands, bare or namespaced, and not for
     return { value: { isPlaced: true } }
   })
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
+  on('tool.call', { tool: 'Skill' }, (_, e) => (e.args === 'refused' ? { deny: 'refused' } : e.args === 'broken' ? { result: '', isError: true } : { result: '' }))
 
   await $.session.start(START)
-  await $.prompt.submit({ text: 'what does /ship-plan do?' })
-  await $.skill.prompt({ skill: 'commit', text: '' })
+  await $.prompt.submit({ text: 'what does /ship-plan do?', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit(TYPED('commit'))
+  await $.tool.call({ tool: 'Skill', skill: 'commit' })
+  await $.tool.call({ tool: 'Skill', skill: 'ship-plan', args: 'refused' })
+  await $.tool.call({ tool: 'Skill', skill: 'ship-plan', args: 'broken' })
   const before = [...opened]
-  await $.skill.prompt({ skill: 'ship-plan', text: '' })
-  await $.skill.prompt({ skill: 'dot_files:ship-plan', text: '' })
+  await $.tool.call({ tool: 'Skill', skill: 'ship-plan' })
+  await $.tool.call({ tool: 'Skill', skill: 'dot_files:ship-plan' })
+  await $.prompt.submit(TYPED('ship-plan'))
+  await $.prompt.submit(TYPED('checkpoint-plan:ship-plan'))
 
   const open = { id: 'plan-timeline', title: 'Plan timeline', columns: 60, rows: 8 }
-  expect({ before, opened }).toEqual({ before: [], opened: [open, open] })
+  expect({ before, opened }).toEqual({ before: [], opened: [open, open, open, open] })
 })
 
 test('records the main loop gate, commit, push and PR calls and not the sub-agent or other calls', async ($, on) => {
@@ -829,17 +834,17 @@ const SIDECAR = [
   'not json',
   '{"kind":"stage","n":2,"outcome":"diverged","note":"kept the old key"}',
 ].join('\n')
-const SHIP = { skill: 'ship-plan', text: '' }
+const SHIP = { tool: 'Skill', skill: 'ship-plan' } as const
+const TYPED = (name: string) => ({ text: `/${name}`, command: { name, args: '' }, wait: false, origin: { kind: 'composer' } }) as const
 const shipRun = async ($: Parameters<Parameters<typeof test>[1]>[0], on: On, sidecar: () => string) => {
   world(on, () => PLAN, undefined, sidecar)
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('tool.call', () => ({ result: '', text: '' }))
   on('turn.complete', () => ({ text: '' }))
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await $.tool.call({ tool: 'Bash', command: 'true' })
 }
 
@@ -1028,7 +1033,6 @@ test('notifies once for a stop, each new halt line and the first PR url, and not
   const sent: unknown[] = []
   world(on, () => PLAN, undefined, () => sidecar)
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('tool.call', () => ({ result: '', text }))
   on('turn.complete', () => ({ text: '' }))
@@ -1040,7 +1044,7 @@ test('notifies once for a stop, each new halt line and the first PR url, and not
 
   await $.session.start(START)
   await $.tool.call({ tool: 'Bash', command: 'true' })
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   sidecar = ''
   await $.tool.call({ tool: 'Bash', command: 'true' })
   await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
@@ -1096,7 +1100,6 @@ test('stores one summary for a run that halts and then opens its PR', async ($, 
   const clock = world(on, () => plan, undefined, () => sidecar)
   const kept = stored(on)
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.notify', () => ({ value: { isSent: false, reason: 'no-channel' } }))
   on('turn.complete', () => ({ text: '' }))
@@ -1105,7 +1108,7 @@ test('stores one summary for a run that halts and then opens its PR', async ($, 
   )
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await $.tool.call({ tool: 'Agent', description: 'Execute plan stage 3', subagent_type: 'plan-executor' })
   await clock.advance(60_000)
   await $.turn.complete({ answer: 'done', durationMs: 60_000, isAborted: false, turnId: 't1', agentId: 'worker', reason: 'answer' })
@@ -1130,7 +1133,6 @@ test('stores and notifies once for a stop although later tool calls and turn end
   const kept = stored(on)
   const sent: unknown[] = []
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('turn.complete', () => ({ text: '' }))
   on('ui.notify', (_, e) => {
@@ -1141,7 +1143,7 @@ test('stores and notifies once for a stop although later tool calls and turn end
   on('tool.call', () => ({ result: '', text: '' }))
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await clock.advance(10_000)
   await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
   await $.tool.call({ tool: 'Bash', command: 'true' })
@@ -1170,7 +1172,6 @@ test('keeps a ship run open after every box is ticked until its PR url is record
   const kept = stored(on)
   const sent: unknown[] = []
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('turn.complete', () => ({ text: '' }))
   on('ui.notify', (_, e) => {
@@ -1181,7 +1182,7 @@ test('keeps a ship run open after every box is ticked until its PR url is record
   on('tool.call', () => ({ result: '', text }))
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await clock.advance(10_000)
   plan = PLAN.replace('- [ ] 3.', '- [x] 3.').replace('- [ ] 4.', '- [x] 4.')
   await $.tool.call({ tool: 'Bash', command: 'true' })
@@ -1211,7 +1212,6 @@ test('counts a run from when ship-plan starts, not from when the plan was first 
   const clock = world(on, () => plan)
   const kept = stored(on)
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('turn.complete', () => ({ text: '' }))
   on('ui.notify', () => ({ value: { isSent: false, reason: 'no-channel' } }))
@@ -1219,7 +1219,7 @@ test('counts a run from when ship-plan starts, not from when the plan was first 
 
   await $.session.start(START)
   await clock.advance(50_000)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await clock.advance(10_000)
   plan = PLAN.replace('- [ ] 3.', '- [x] 3.').replace('- [ ] 4.', '- [x] 4.')
   await $.tool.call({ tool: 'Bash', command: 'true' })
@@ -1245,7 +1245,6 @@ test('colours stage times against the stored p50 and p90 and estimates the time 
   const clock = world(on, () => plan)
   stored(on, { runs: TEN })
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('turn.complete', () => ({ text: '' }))
   on('tool.call', (_, e) =>
@@ -1255,7 +1254,7 @@ test('colours stage times against the stored p50 and p90 and estimates the time 
   )
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await $.tool.call({ tool: 'Agent', description: 'Execute plan stage 3', subagent_type: 'plan-executor' })
   await clock.advance(95_000)
   await $.turn.complete({ answer: 'done', durationMs: 95_000, isAborted: false, turnId: 't1', agentId: 'worker', reason: 'answer' })
@@ -1293,13 +1292,12 @@ test('uses the measured constants until ten runs are stored', async ($, on) => {
   const clock = world(on, () => plan)
   stored(on, { runs: TEN.slice(1) })
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('turn.complete', () => ({ text: '' }))
   on('tool.call', (_, e) => (e.tool === 'Agent' ? { result: { agentId: 'worker' }, text: '' } : { result: '', text: '' }))
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await $.tool.call({ tool: 'Agent', description: 'Execute plan stage 3', subagent_type: 'plan-executor' })
   await clock.advance(100_000)
   const ui = await $.ui.mount(SIZED(26))
@@ -1438,7 +1436,6 @@ test('matches the real gate, commit and sidecar write calls of a ship run', asyn
   const clock = world(on, () => plan, undefined, () => sidecar)
   const atoms = held(on)
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('turn.complete', () => ({ text: '' }))
   on('tool.call', async (_, e) => {
@@ -1464,7 +1461,7 @@ test('matches the real gate, commit and sidecar write calls of a ship run', asyn
   })
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await $.tool.call({ tool: 'Agent', description: 'Execute plan stage 2', subagent_type: 'plan-executor' })
   await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', agentId: 'two', reason: 'answer' })
   plan = PLAN
@@ -1520,7 +1517,6 @@ test('keeps a ticked stage running until its commit during a ship run', async ($
   let plan = PLAN
   world(on, () => plan)
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('turn.complete', () => ({ text: '' }))
   on('tool.call', (_, e) =>
@@ -1530,7 +1526,7 @@ test('keeps a ticked stage running until its commit during a ship run', async ($
   )
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await $.tool.call({ tool: 'Agent', description: 'Execute plan stage 3', subagent_type: 'plan-executor' })
   plan = PLAN.replace('- [ ] 3.', '- [x] 3.')
   await $.tool.call({ tool: 'Edit', file_path: '/src/a.ts', agentId: 'worker' })
@@ -1568,13 +1564,12 @@ test('settles a ticked stage once a later stage starts although its commit was n
   let ticked = 0
   const clock = world(on, () => PLAN.replaceAll('- [x]', '- [ ]').replace('- [ ] 1.', ticked > 0 ? '- [x] 1.' : '- [ ] 1.'))
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('turn.complete', () => ({ text: '' }))
   on('tool.call', (_, e) => (e.tool === 'Agent' ? { result: { agentId: 'worker' }, text: '' } : { result: '', text: '' }))
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await $.tool.call({ tool: 'Agent', description: 'Execute plan stage 1', subagent_type: 'plan-executor' })
   await clock.advance(10_000)
   ticked = 1
@@ -1611,13 +1606,12 @@ test('walks the journey from not started to a PR open', async ($, on) => {
   let sidecar = ''
   world(on, () => PLAN.replaceAll('- [x]', '- [ ]'), undefined, () => sidecar)
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('turn.complete', () => ({ text: '' }))
   on('tool.call', (_, e) => ({ result: '', text: e.command === 'gh pr create' ? URL : '' }))
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   const ui = await $.ui.mount(PANE)
   const drawn = async () => (await ui.findAll({ type: 'Text' })).map(({ text, props }) => ({ text, props }))
   const notStarted = await drawn()
@@ -1716,7 +1710,6 @@ const flight = async ($: Parameters<Parameters<typeof test>[1]>[0], on: On, pane
   let gate = { ms: 5_000, isError: false }
   const clock = world(on, () => plan, undefined, () => sidecar)
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('turn.complete', () => ({ text: '' }))
   on('tool.call', async (_, e) => {
@@ -1748,7 +1741,7 @@ const flight = async ($: Parameters<Parameters<typeof test>[1]>[0], on: On, pane
     $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId, agentId, reason: 'answer' })
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   const ui = await $.ui.mount(pane)
 
   return {
@@ -1965,13 +1958,12 @@ test('tightens an inline pane by its bodyRows, not the window\'s rows', async ($
 test('draws none of the first plan\'s events once the session follows a second plan', async ($, on) => {
   world(on, () => PLAN, ELSEWHERE)
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('turn.complete', () => ({ text: '' }))
   on('tool.call', (_, e) => ({ result: '', text: e.command === 'gh pr create' ? URL : '' }))
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await $.tool.call({ tool: 'Bash', command: 'git commit -m third' })
   await $.tool.call({ tool: 'Bash', command: 'gh pr create' })
   await $.tool.call({
@@ -1999,12 +1991,11 @@ test('does not record a sidecar write as a gate although it carries the gate com
   world(on, () => PLAN, undefined, () => '{"kind":"gate","command":"sh test.sh"}\n')
   const atoms = held(on)
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('tool.call', () => ({ result: '', text: '' }))
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await $.tool.call({
     tool: 'Bash',
     command: 'jq -nc --arg command "sh test.sh" \'{kind:"gate",command:$command}\' >> ~/.claude/plans/widgets-feat-bands.run.jsonl',
@@ -2013,39 +2004,50 @@ test('does not record a sidecar write as a gate although it carries the gate com
   expect(atoms.get('run')).toEqual([])
 })
 
-test('starts a ship run with none of the earlier run\'s events', async ($, on) => {
-  const clock = world(on, () => PLAN)
-  const atoms = held(on)
-  stored(on)
-  on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('ui.notify', () => ({ value: { isSent: false, reason: 'no-channel' } }))
-  on('turn.complete', () => ({ text: '' }))
-  on('tool.call', (_, e) => {
-    if (e.tool === 'Agent') {
-      return { result: { status: 'async_launched', agentId: 'worker' }, text: '' }
-    }
+for (const [how, start] of [
+  ['a Skill call', ($: Engine) => $.tool.call(SHIP)],
+  ['a typed /ship-plan', ($: Engine) => $.prompt.submit(TYPED('ship-plan'))],
+] as const) {
+  test(`opens the timeline and starts a ship run with none of the earlier run's events, on ${how}`, async ($, on) => {
+    const opened: unknown[] = []
+    const clock = world(on, () => PLAN)
+    const atoms = held(on)
+    stored(on)
+    on('prompt.submit', (_, e) => ({ text: e.text }))
+    on('ui.open', (_, e) => {
+      opened.push(e)
 
-    return { result: '', text: e.command === 'gh pr create' ? 'https://github.com/me/widgets/pull/9' : e.command === 'git commit -m third' ? '[feat/bands a41c9e2] third' : '' }
+      return { value: { isPlaced: true } }
+    })
+    on('ui.notify', () => ({ value: { isSent: false, reason: 'no-channel' } }))
+    on('turn.complete', () => ({ text: '' }))
+    on('tool.call', (_, e) => {
+      if (e.tool === 'Agent') {
+        return { result: { status: 'async_launched', agentId: 'worker' }, text: '' }
+      }
+
+      return { result: '', text: e.command === 'gh pr create' ? 'https://github.com/me/widgets/pull/9' : e.command === 'git commit -m third' ? '[feat/bands a41c9e2] third' : '' }
+    })
+
+    await $.session.start(START)
+    await start($)
+    await $.tool.call({ tool: 'Agent', description: 'Build the widget', subagent_type: 'plan-executor' })
+    await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', agentId: 'worker', reason: 'answer' })
+    await $.tool.call({ tool: 'Bash', command: 'npm test' })
+    await $.tool.call({ tool: 'Bash', command: 'git commit -m third' })
+    await $.tool.call({ tool: 'Bash', command: 'gh pr create' })
+    await clock.advance(5_000)
+    await start($)
+
+    const open = { id: 'plan-timeline', title: 'Plan timeline', columns: 60, rows: 8 }
+    expect({ opened, run: atoms.get('run'), stages: atoms.get('stages'), times: atoms.get('times') }).toEqual({
+      opened: [open, open],
+      run: [],
+      stages: [],
+      times: { 2: { start: 5_000, finish: null } },
+    })
   })
-
-  await $.session.start(START)
-  await $.skill.prompt(SHIP)
-  await $.tool.call({ tool: 'Agent', description: 'Build the widget', subagent_type: 'plan-executor' })
-  await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', agentId: 'worker', reason: 'answer' })
-  await $.tool.call({ tool: 'Bash', command: 'npm test' })
-  await $.tool.call({ tool: 'Bash', command: 'git commit -m third' })
-  await $.tool.call({ tool: 'Bash', command: 'gh pr create' })
-  await clock.advance(5_000)
-  await $.skill.prompt(SHIP)
-
-  expect({ run: atoms.get('run'), stages: atoms.get('stages'), times: atoms.get('times') }).toEqual({
-    run: [],
-    stages: [],
-    times: { 2: { start: 5_000, finish: null } },
-  })
-})
+}
 
 test('counts the running stage up every second without a tool call', async ($, on) => {
   const clock = world(on, () => PLAN)
@@ -2073,7 +2075,6 @@ test('ends an open ship run when the session follows a second plan', async ($, o
   const kept = stored(on)
   const sent: unknown[] = []
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('turn.complete', () => ({ text: '' }))
   on('ui.notify', (_, e) => {
@@ -2084,7 +2085,7 @@ test('ends an open ship run when the session follows a second plan', async ($, o
   on('tool.call', () => ({ result: '', text: '' }))
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await $.tool.call({
     tool: 'Read',
     file_path: '/home/me/.claude/plans/widgets-champion-champion.md',
@@ -2116,7 +2117,6 @@ test('stores and notifies a stop after a gh pr call that returned no url', async
   const kept = stored(on)
   const sent: unknown[] = []
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('turn.complete', () => ({ text: '' }))
   on('ui.notify', (_, e) => {
@@ -2127,7 +2127,7 @@ test('stores and notifies a stop after a gh pr call that returned no url', async
   on('tool.call', () => ({ result: '', text: '' }))
 
   await $.session.start(START)
-  await $.skill.prompt(SHIP)
+  await $.tool.call(SHIP)
   await $.tool.call({ tool: 'Bash', command: 'gh pr view' })
   await clock.advance(10_000)
   await $.turn.complete({ answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })

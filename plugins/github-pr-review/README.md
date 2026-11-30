@@ -54,7 +54,8 @@ A click on it, or the digit while the panel holds the keyboard, opens rows under
 `MUTANTS` counts the mutants `killed`, `wrong reason` and `survived`, and is left out until a `mutant` line is read.
 On Desktop the panel draws the title block with the PR number, then `CHECKS` as coloured chips; `REVIEW` is one SVG timeline scaled to the panel, `FINDINGS` are Button rows with a tier chip, and `MUTANTS` are a bar sized by count.
 
-The panel opens by itself in two cases: a main-loop `Bash` call whose command contains `gh pr create` and whose result holds a `github.com/.../pull/<n>` URL, and the start of the `github-pr-review` skill, on `skill.prompt`, which fires for a typed `/github-pr-review` and for the model's `Skill` call.
+The panel opens by itself in two cases: a main-loop `Bash` call whose command contains `gh pr create` and whose result holds a `github.com/.../pull/<n>` URL, and the start of the `github-pr-review` skill: a typed `/github-pr-review` at `prompt.submit`, or the model's `Skill` call once it returns with no deny or error.
+It does not hook `skill.prompt`, because on an Enterprise plan the managed `cc-plugin-sec-default` plugin, seated first in the chain since Claude Code 2.1.316, passes that event to the core before any user-installed plugin's hook runs.
 A typed `/github-pr-review` counts as the person asking, so the panel opens at any width; for a `gh pr create` or the model's `Skill` call, in a terminal narrower than the 144 columns the engine needs for an unasked panel, a toast reads `Widen the terminal or run /github-pr-review-panel`.
 Once the panel has been opened, the engine places it from 110 columns.
 `/github-pr-review-panel` itself resolves the current branch's pull request with `gh pr view --json number,title,url`.
@@ -107,6 +108,7 @@ A call that names another sidecar, or the start of `github-pr-review`, clears th
 - The spine is drawn from the skill's `step` lines, so a review whose skill run writes none shows no progress; without `jq` on the PATH every append but `init` fails, and the review keeps going with the panel at six pending steps.
 - Two runs on the same PR can disagree: on fixings #6 one run kept four findings (`COMMENT`, filed as #7) and the other kept one (`APPROVED`) without raising a bug the first had found, so one `APPROVED` does not rule out bugs.
 - Agents are counted only from spawns with no `parentAgentId` made while a step is running.
+- A typed `/github-pr-review` that another plugin's `prompt.submit` hook drops still opens the panel and clears the drawn review, because the review starts before the prompt is passed on.
 - VS Code is not a target for the panel.
 - Seated inline above the prompt (fullscreen under 110 columns, or the main screen at any width), the panel asks for 8 rows; the prompt scrolls, but its scroll window is sized without those rows, so on a short terminal the line being typed can still sit past the bottom edge.
 
@@ -126,3 +128,6 @@ A third live run on #6, with `prove-tests` loaded as a plugin beside this one, m
 A fourth run on #6, headless in `dontAsk` with both plugins loaded, did not reach the `prove` step: `dontAsk` denied the skill's first `git remote get-url origin` and `gh pr view 6` calls, and the sidecar gained no lines.
 
 Not checked live: the Desktop layout, and check polling after `gh pr create`.
+
+On 30 Nov 2026, after the start moved from `skill.prompt` to the `Skill` call and `prompt.submit`, `claude plugin test plugins/github-pr-review` runs 32 tests; 32 pass, 0 fail, and a `tsc` type-check of the hooks and tests exits 0.
+Whether the panel opens on an Enterprise-plan machine where `cc-plugin-sec-default` is seated is still to be checked and recorded here.

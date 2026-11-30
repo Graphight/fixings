@@ -177,27 +177,37 @@ test('flags the harness and the publish as stale after the page changes', async 
   ])
 })
 
-test('opens the pane when explainer-page expands, bare or namespaced, and not for another skill', async ($, on) => {
+const TYPED = (name: string) => ({ text: `/${name}`, command: { name, args: '' }, wait: false, origin: { kind: 'composer' } }) as const
+
+test('opens the pane when explainer-page starts by Skill call or typed command, bare or namespaced, and not for another skill, a refused call or a prompt naming it', async ($, on) => {
   const toasts: string[] = []
   const opened: unknown[] = []
+  on('tool.call', { tool: 'Skill' }, (_, e) => (e.args === 'refused' ? { deny: 'refused' } : e.args === 'broken' ? { result: '', isError: true } : { result: '' }))
   world(on, {}, false, opened)
   on('ui.toast', (_, e) => {
     toasts.push(e.text)
 
     return { value: undefined }
   })
-  on('skill.prompt', (_, e) => ({ text: e.text }))
+  on('prompt.submit', (_, e) => ({ text: e.text }))
 
   await $.session.start(START)
-  await $.skill.prompt({ skill: 'commit', text: '' })
+  await $.prompt.submit({ text: 'what does /explainer-page do?', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit(TYPED('commit'))
+  await $.tool.call({ tool: 'Skill', skill: 'commit' })
+  await $.tool.call({ tool: 'Skill', skill: 'explainer-page', args: 'refused' })
+  await $.tool.call({ tool: 'Skill', skill: 'explainer-page', args: 'broken' })
   const before = [...toasts]
-  await $.skill.prompt({ skill: 'explainer-page', text: '' })
-  await $.skill.prompt({ skill: 'explainer-page:explainer-page', text: '' })
+  await $.tool.call({ tool: 'Skill', skill: 'explainer-page' })
+  await $.tool.call({ tool: 'Skill', skill: 'explainer-page:explainer-page' })
+  await $.prompt.submit(TYPED('explainer-page'))
+  await $.prompt.submit(TYPED('explainer-page:explainer-page'))
 
   const open = { id: 'explainer-page-checks', title: 'Explainer checks', columns: 60, rows: 8 }
+  const toast = 'Widen the terminal or run /explainer-page-checks'
   expect({ before, opened, toasts }).toEqual({
     before: [],
-    opened: [open, open],
-    toasts: ['Widen the terminal or run /explainer-page-checks', 'Widen the terminal or run /explainer-page-checks'],
+    opened: [open, open, open, open],
+    toasts: [toast, toast, toast, toast],
   })
 })

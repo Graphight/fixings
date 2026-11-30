@@ -295,7 +295,8 @@ const ROW = (last: boolean, state: keyof typeof MARK, name: string, detail: stri
   LINE(time.padStart(6), state === 'running' ? { color: 'permission', weight: 'semibold' } : {}),
 ]
 
-type Reviewing = { isLoaded?: boolean; placed?: boolean }
+type Reviewing = { isLoaded?: boolean; placed?: boolean; typed?: boolean; opened?: unknown[] }
+const TYPED = (name: string) => ({ text: `/${name}`, command: { name, args: '' }, wait: false, origin: { kind: 'composer' } }) as const
 
 const held = (on: On) => {
   const atoms = new Map<string, unknown>()
@@ -309,10 +310,10 @@ const held = (on: On) => {
   return atoms
 }
 
-const reviewing = async ($: Engine, on: On, text: (path: string) => string, { isLoaded = false, placed = true }: Reviewing = {}) => {
+const reviewing = async ($: Engine, on: On, text: (path: string) => string, { isLoaded = false, placed = true, typed = false, opened }: Reviewing = {}) => {
   const clock = mock.clock(on)
-  world(on, { checks: output([{ name: 'build', bucket: 'pass' }]), review: text, placed })
-  on('skill.prompt', (_, e) => ({ text: e.text }))
+  world(on, { checks: output([{ name: 'build', bucket: 'pass' }]), review: text, placed, opened })
+  on('prompt.submit', (_, e) => ({ text: e.text }))
   let spawned = 0
   on('tool.call', () => ({ result: '', text: '' }))
   on('agent.spawn', () => ({ model: 'haiku', agentId: `agent-${(spawned += 1)}` }))
@@ -323,7 +324,11 @@ const reviewing = async ($: Engine, on: On, text: (path: string) => string, { is
     await $.command.run(COMMAND)
   }
 
-  await $.skill.prompt({ skill: 'github-pr-review:github-pr-review', text: '' })
+  if (typed) {
+    await $.prompt.submit(TYPED('github-pr-review'))
+  } else {
+    await $.tool.call({ tool: 'Skill', skill: 'github-pr-review:github-pr-review' })
+  }
 
   return clock
 }
@@ -398,12 +403,16 @@ test('draws the spine and no pull request line while a review has not read its p
   expect(await rowsOf($)).toEqual(FETCHING)
 })
 
-test('drops a pull request loaded before the review starts', async ($, on) => {
-  await reviewing($, on, () => JSONL(STEP('fetch')), { isLoaded: true })
-  await $.tool.call({ tool: 'Bash', command: `: > ${SIDECAR}` })
+for (const [how, typed] of [['a Skill call', false], ['a typed /github-pr-review', true]] as const) {
+  test(`opens the panel and drops a pull request loaded before the review starts, on ${how}`, async ($, on) => {
+    const opened: unknown[] = []
+    await reviewing($, on, () => JSONL(STEP('fetch')), { isLoaded: true, typed, opened })
+    await $.tool.call({ tool: 'Bash', command: `: > ${SIDECAR}` })
 
-  expect(await rowsOf($)).toEqual(FETCHING)
-})
+    const open = { id: 'github-pr-review', title: 'Pull request', columns: 60, rows: 8 }
+    expect({ opened, rows: await rowsOf($) }).toEqual({ opened: [open, open], rows: FETCHING })
+  })
+}
 
 test('clears the drawn review and its pull request when a call names another sidecar', async ($, on) => {
   await reviewing($, on, path => (path.endsWith('o-r-214.jsonl') ? JSONL(PR_LINE, STEP('verify')) : JSONL(STEP('fetch'))))
@@ -434,7 +443,7 @@ test('toasts a fallback when a review starts and the panel is not placed', async
   expect(toasts).toEqual(['Widen the terminal or run /github-pr-review-panel'])
 })
 
-test('opens the panel when github-pr-review expands, bare or namespaced, and not for another skill or a prompt naming it', async ($, on) => {
+test('opens the panel when github-pr-review starts by Skill call or typed command, bare or namespaced, and not for another skill, a refused call or a prompt naming it', async ($, on) => {
   const toasts: string[] = []
   const opened: unknown[] = []
   world(on, { placed: false, opened })
@@ -444,22 +453,28 @@ test('opens the panel when github-pr-review expands, bare or namespaced, and not
     return { value: undefined }
   })
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('skill.prompt', (_, e) => ({ text: e.text }))
+  on('tool.call', { tool: 'Skill' }, (_, e) => (e.args === 'refused' ? { deny: 'refused' } : e.args === 'broken' ? { result: '', isError: true } : { result: '' }))
 
   await $.session.start(START)
   await $.prompt.submit({ text: 'should I run /github-pr-review here?', wait: false, origin: { kind: 'composer' } })
-  await $.skill.prompt({ skill: 'commit', text: '' })
-  await $.skill.prompt({ skill: 'github-pr-review-helper', text: '' })
-  await $.skill.prompt({ skill: 'other:github-pr-review-lite', text: '' })
+  await $.prompt.submit(TYPED('commit'))
+  await $.tool.call({ tool: 'Skill', skill: 'commit' })
+  await $.tool.call({ tool: 'Skill', skill: 'github-pr-review-helper' })
+  await $.tool.call({ tool: 'Skill', skill: 'other:github-pr-review-lite' })
+  await $.tool.call({ tool: 'Skill', skill: 'github-pr-review', args: 'refused' })
+  await $.tool.call({ tool: 'Skill', skill: 'github-pr-review', args: 'broken' })
   const before = [...toasts]
-  await $.skill.prompt({ skill: 'github-pr-review', text: '' })
-  await $.skill.prompt({ skill: 'github-pr-review:github-pr-review', text: '' })
+  await $.tool.call({ tool: 'Skill', skill: 'github-pr-review' })
+  await $.tool.call({ tool: 'Skill', skill: 'github-pr-review:github-pr-review' })
+  await $.prompt.submit(TYPED('github-pr-review'))
+  await $.prompt.submit(TYPED('github-pr-review:github-pr-review'))
 
   const open = { id: 'github-pr-review', title: 'Pull request', columns: 60, rows: 8 }
+  const toast = 'Widen the terminal or run /github-pr-review-panel'
   expect({ before, opened, toasts }).toEqual({
     before: [],
-    opened: [open, open],
-    toasts: ['Widen the terminal or run /github-pr-review-panel', 'Widen the terminal or run /github-pr-review-panel'],
+    opened: [open, open, open, open],
+    toasts: [toast, toast, toast, toast],
   })
 })
 

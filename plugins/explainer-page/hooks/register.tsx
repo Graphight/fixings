@@ -246,8 +246,18 @@ export const register: Register = on => {
     return { text: isFound ? 'Checklist in the pane.' : 'No explainer page written in this session yet.' }
   })
 
-  on('skill.prompt', async ($, e, next) => {
-    if (isExplainer(e.skill)) {
+  on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
+    const ran = await next(e)
+
+    if (ran.deny === undefined && ran.isError !== true && isExplainer(e.skill)) {
+      await show($)
+    }
+
+    return ran
+  })
+
+  on('prompt.submit', async ($, e, next) => {
+    if (e.command && isExplainer(e.command.name)) {
       await show($)
     }
 

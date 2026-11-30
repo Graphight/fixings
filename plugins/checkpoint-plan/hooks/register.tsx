@@ -571,8 +571,18 @@ export const register: Register = on => {
     return { text: 'Plan timeline pane opened.' }
   })
 
-  on('skill.prompt', async ($, e, next) => {
-    if (isShipPlan(e.skill)) {
+  on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
+    const ran = await next(e)
+
+    if (ran.deny === undefined && ran.isError !== true && isShipPlan(e.skill)) {
+      await startShip($)
+    }
+
+    return ran
+  })
+
+  on('prompt.submit', async ($, e, next) => {
+    if (e.command && isShipPlan(e.command.name)) {
       await startShip($)
     }
 
