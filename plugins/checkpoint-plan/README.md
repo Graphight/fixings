@@ -82,7 +82,8 @@ On Desktop the journey is one SVG stepper, and the open stage's note sits in a r
 Five feeds fill it: the plan file (stages and ticks), main-loop `Bash` calls (gate, commit sha, push, PR URL), the sub-agent's own calls and its `turn.complete` (counts, duration), the run sidecar, and the store (past runs).
 A one-second timer redraws the pane while a stage is running or a ship run is open, and cancels itself once the pane has not drawn a running stage for five ticks.
 A notification fires when a run halts, when it stops with stages unticked and no halt line, and when the PR opens.
-The pane opens by itself when `ship-plan` starts, on `skill.prompt`.
+The pane opens by itself when `ship-plan` starts: on the model's `Skill` call once it returns with no deny or error, and on a typed `/ship-plan` at `prompt.submit`.
+It does not hook `skill.prompt`, because on an Enterprise plan the managed `cc-plugin-sec-default` plugin, seated first in the chain since Claude Code 2.1.316, passes that event to the core before any user-installed plugin's hook runs.
 A typed `/ship-plan` opens it at any width; a `Skill` call in a terminal narrower than the 144 columns the engine needs for an unasked pane gets a toast saying to widen the terminal or run `/plan-timeline`.
 
 ## Known limits
@@ -91,12 +92,14 @@ A typed `/ship-plan` opens it at any width; a `Skill` call in a terminal narrowe
 - Runs stored under the old `plan-progress` store are not migrated, so the constants apply again until ten runs are stored under this plugin.
 - `execute-stage` names `agent: plan-executor`, a bare name; if a live run does not fork into the agent, the field must become `checkpoint-plan:plan-executor`.
 - The plan must follow the `- [ ] N. Title` checkbox shape that `checkpoint-plan` writes; other plan files draw no stages.
+- A typed `/ship-plan` that another plugin's `prompt.submit` hook drops still opens the pane and starts a fresh run, because the run starts before the prompt is passed on.
 - VS Code is not a target for the pane.
 - Seated inline above the prompt (fullscreen under 110 columns, or the main screen at any width), the pane asks for 8 rows; the prompt scrolls, but its scroll window is sized without those rows, so on a short terminal the line being typed can still sit past the bottom edge.
 
 ## What was checked
 
-`claude plugin test` runs 66 tests in `tests/`, covering the plan parser, the sidecar, the feeds, the terminal and Desktop drawings, the redraw timer, the store and the notifications; all 66 passed.
+`claude plugin test` runs 67 tests in `tests/`, covering the plan parser, the sidecar, the feeds, the terminal and Desktop drawings, the redraw timer, the store and the notifications; all 67 passed.
 The screenshot is this plugin's own `ship-plan` run on 2026-11-03, drawn by the source `plan-progress` mod, whose drawing code this plugin carries with only its plugin name changed.
 The halted picture was staged the same day, from a hand-written plan and sidecar in the tide-table scenario that `tools/demo/ship-plan/` records.
 Whether `execute-stage` forks into `plan-executor` once installed from fixings is still to be checked and recorded here.
+Whether the pane opens on an Enterprise-plan machine where `cc-plugin-sec-default` is seated is still to be checked and recorded here.
