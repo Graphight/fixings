@@ -14,6 +14,7 @@ Install it with `/plugin install explainer-page@fixings`.
    The passed (`✓`), to-look-at (`!`), failed (`✗`) and not-yet-done (`○`) checks; a count of zero is left off.
 3. **Page checks.**
    One row per check read from the page: a mark, the name and a detail, with up to three note rows under a check that has notes.
+   The `house` row says whether the page keeps the house fonts and which look its palette matches.
    See [The checks](#the-checks).
 4. **Harness and publish.**
    `harness` and `published` are `○` until the widget harness has run and the page has been published.
@@ -39,12 +40,14 @@ A URL or a named scheme in the prompt skips the question and sets the colours, b
 
 1. **Nav rail.**
    The numbered sections, with the one in view highlighted and a progress line on the rail's right edge; under 880 px it becomes a bar across the top.
-2. **Widget.**
+2. **Progress pill.**
+   The `NN%` pill riding the progress line, here 41% of the way down the page.
+3. **Widget.**
    An interactive part that carries the section's argument; here a stepper replays a session's tool calls and shows the pane's rows after each one.
-3. **Theme toggle.**
+4. **Theme toggle.**
    Auto, light and dark, remembered per browser, above the date the page was checked.
 
-The page is [a published explainer of this plugin's checks pane](https://claude.ai/artifact/GogCX93SYxyWev5VFS8xCe), built by the skill on 4 Nov 2026.
+The page is [a published explainer of this plugin's checks pane](https://claude.ai/artifact/GogCX93SYxyWev5VFS8xCe), built by the skill on 4 Nov 2026 and republished with the 0.2.0 rail on 9 Dec 2026.
 The same view without the numbers:
 
 ![A page the skill built, in dark mode](../../docs/screenshots/explainer-page-skill.jpg)
@@ -89,6 +92,6 @@ A `Skill` call in a terminal narrower than the 144 columns the engine needs for 
 `claude plugin test` runs six tests in `tests/`, covering a non-scaffold page, a page that fails every page check, a clean published page, the harness and publish rows going stale after an edit, a preset palette passing `house` and an off-preset palette warning, and the pane opening on a `Skill` call or a typed command, bare or namespaced; all six passed.
 The scaffold and `palettes.html` were rendered in headless Chrome: the `NN%` pill on the vertical rail and on the bar under 880 px, and all four looks in light and dark.
 Every ink and accent token in every look holds at least 4.5:1 against its `--ground`, light and dark, except the house light `--ink-faint` at 3.46:1; the lowest preset pair is Verdigris's light `--flame` at 5.25:1.
-The pane was seen in a live session on 2026-11-04, after an `Edit` of a draft page in the tide-notes demo scenario, which is the screenshot above.
+The pane was seen in a live session of 0.2.0 on 2026-12-09, after an `Edit` of a draft page in the tide-notes demo scenario: the `house` row read `✓ house fonts, house`, which is the screenshot above.
 Whether the pane opens on an Enterprise-plan machine where `cc-plugin-sec-default` is seated is still to be checked and recorded here.
-A live session of 0.2.0 is still to do: the swatch sheet opening, the palette question with the house default first, and the pane showing the `house` row.
+Still to check in a live session: the swatch sheet opening and the palette question with the house default first.
