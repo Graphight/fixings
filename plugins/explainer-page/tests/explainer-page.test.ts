@@ -42,14 +42,22 @@ const quiz = (rights: boolean[]) =>
 const section = (id: string, heading: string, rights: boolean[] | null) =>
   `<section id="${id}"><h2>${heading}</h2><p>Body.</p>${rights ? quiz(rights) : ''}</section>`
 
-const CLEAN =
+const HEAD = (ground: string, flame: string) =>
+  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@800&amp;family=Newsreader:ital@0;1&amp;family=JetBrains+Mono&amp;display=swap">' +
+  `<style>:root { --ground: ${ground}; --flame: ${flame}; } body { font-family: "Newsreader", Georgia, serif; } code { font-family: 'JetBrains Mono', ui-monospace, monospace; }</style>`
+
+const BODY =
   '<button data-theme-set="auto">Auto</button><div class="rail-note">Read from the repo,<br>21 Oct 2026.</div>' +
   section('a', 'One card, advertised as three', [true, false, false]) +
   section('b', 'The queue behind the pool', [false, true, false]) +
   section('c', 'What the metrics hide', [false, false, true]) +
   '<script>var x = 1</script>'
 
+const CLEAN = HEAD('#f5ede0', '#924800') + BODY
+
 const BROKEN =
+  '<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Newsreader&display=swap">' +
+  '<style>h1 { font-family: "Big Shoulders Display", sans-serif } code { font-family: "IBM Plex Mono", monospace }</style>' +
   '<button data-theme-set="auto">Auto</button><div class="rail-note">Read from the repo,<br>DD Mon YYYY.</div>' +
   section('a', 'The device plugin tells a useful lie, and the GPU keeps a queue', [true, true, false]) +
   section('b', 'Section name', null) +
@@ -117,12 +125,15 @@ test('lists every failing check with its notes', async ($, on) => {
     DIM('CHECKS    '),
     LINE('! 1', { color: 'warning' }),
     LINE('  '),
-    LINE('✗ 5', { color: 'error' }),
+    LINE('✗ 6', { color: 'error' }),
     LINE('  '),
     LINE('○ 2', { dimColor: true }),
     ...FAIL('dated', 'scaffold date left in'),
     ...FAIL('headings', '1 over 45 chars'),
     ...NOTE('│    ', '63  The device plugin tells a useful lie, and the GPU keeps a queue'),
+    ...FAIL('house', '2 fonts off the house trio'),
+    ...NOTE('│    ', 'Big Shoulders Display'),
+    ...NOTE('│    ', 'IBM Plex Mono'),
     ...FAIL('quizzes', '1 without one right answer'),
     ...NOTE('│    ', '#a: 2 right answers'),
     ...NOTE('│    ', 'no quiz: #b'),
@@ -146,9 +157,10 @@ test('passes a clean page once the harness has run and the page is published', a
   expect(await rowsOf($)).toEqual([
     ...TOP,
     DIM('CHECKS    '),
-    LINE('✓ 7', { color: 'success' }),
+    LINE('✓ 8', { color: 'success' }),
     ...PASS('dated', 'checked 21 Oct 2026'),
     ...PASS('headings', '3 of 3 ≤ 45 chars'),
+    ...PASS('house', 'house fonts, house'),
     ...PASS('quizzes', '3 of 3 sections, one right each'),
     ...PASS('voice', 'no tells found'),
     ...PASS('scaffold', 'no placeholder text'),
@@ -175,6 +187,24 @@ test('flags the harness and the publish as stale after the page changes', async 
     ...WARN('published', 'changed since publish', '└─ '),
     ...NOTE('     ', 'claude.ai/artifact/abc123'),
   ])
+})
+
+test('names the preset a page uses and warns on a palette that matches none', async ($, on) => {
+  const files = { [PATH]: HEAD('#E9EEF0', '#1D4F86') + BODY }
+  world(on, files)
+  await $.session.start(START)
+  await $.tool.call(WRITE)
+  const preset = await rowsOf($)
+  files[PATH] = HEAD('#eef1f4', '#3b5b7a') + BODY
+  await $.tool.call({ tool: 'Edit', file_path: PATH, old_string: 'a', new_string: 'b' })
+  const custom = await rowsOf($)
+
+  const house = (rows: { text: string }[], count: number) => rows.slice(rows.findIndex(one => one.text === 'house'.padEnd(11)) - 2).slice(0, count)
+
+  expect({ preset: house(preset, 4), custom: house(custom, 6) }).toEqual({
+    preset: PASS('house', 'house fonts, cyanotype'),
+    custom: [...WARN('house', 'custom palette'), ...NOTE('│    ', '--ground #eef1f4  --flame #3b5b7a')],
+  })
 })
 
 const TYPED = (name: string) => ({ text: `/${name}`, command: { name, args: '' }, wait: false, origin: { kind: 'composer' } }) as const

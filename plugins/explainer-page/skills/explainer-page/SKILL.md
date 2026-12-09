@@ -53,32 +53,54 @@ Record the date you checked, and put it on the page.
 
 ## Step 2 — Palette
 
-If the user supplies a URL or a named scheme, fetch it and use those exact hexes:
+The page's colours come from one of four looks in `reference/palettes.html`: the house default and three presets.
+A look changes colours only, never the fonts or sizes Step 3 fixes.
+
+If the user supplies a URL or a named scheme, skip the question below: fetch it and use those exact hexes.
 
 ```
 WebFetch <url> "Extract every hex code: background, foreground, accents, borders, both light and dark variants."
 ```
 
-Otherwise pick a palette grounded in the subject's own world, and avoid the AI-default looks
-(cream + serif + terracotta; near-black + acid green; purple-blue gradient hero).
+Map them onto the token names in the scaffold — do not invent new token names, the widget CSS depends on them.
+A supplied scheme still changes colours only.
 
-Map whatever you get onto the token names in the scaffold — do not invent new token names,
-the widget CSS depends on them.
+Otherwise, open the swatch sheet in the browser, where `<skill base dir>` is the base directory this skill was loaded from:
 
-## Step 3 — Type
+```bash
+open "<skill base dir>/reference/palettes.html"
+```
 
-Three roles, always:
-- **Display** — headings, the rail, readout numbers. Characterful.
-- **Body** — running prose. A serif reads well for long technical writing and separates the page from every other dev doc.
-- **Mono** — config, code, labels, eyebrows, all numerals in tables.
+Then ask one `AskUserQuestion` with exactly these four options, in this order:
 
-Avoid Inter and Space Grotesk as the "safe" pick. Google Fonts is the only permitted host.
+| Option | Description |
+|---|---|
+| House (Recommended) | Letterpress stock and a burnt-orange flame: the scaffold as shipped. |
+| Cyanotype | A sun-printed blueprint: iron-salt paper and Prussian-blue lines. |
+| Verdigris | A weathered copper roof on wet slate: green-blue oxide and raw copper. |
+| Heather | An upland moor in late summer: heather bloom over grey mist, peat and gorse. |
+
+House needs no change to the scaffold.
+For a preset, copy its `.light` block from `palettes.html` over the matching lines of the scaffold's `:root` (keep `--rail`, `--gutter` and `--sep`), and its `.dark` block into both dark rules (`@media (prefers-color-scheme: dark)` and `:root[data-theme="dark"]`).
+Copy the hexes as they are; do not retype, tweak or extend them.
+
+## Step 3 — Type and sizes
+
+Type and sizes are fixed: every page keeps the scaffold's as shipped, whichever palette it uses.
+Keep the scaffold's Google Fonts link unchanged; Google Fonts is the only permitted host.
+
+- **Display** — Bricolage Grotesque: headings, the rail, readout numbers.
+- **Body** — Newsreader at the 18px body size: running prose.
+- **Mono** — JetBrains Mono: config, code, labels, eyebrows, all numerals in tables.
+
+The sizes that set the page's rhythm stay as the scaffold has them: h2 at `clamp(1.7rem, 3.2vw, 2.45rem)` and `--sep: clamp(5rem, 11vh, 9rem)`.
+Do not override a font family or one of these sizes for a page, a subject or a palette.
 
 ## Step 4 — Build from the scaffold
 
 `reference/scaffold.html` is the house style, already correct. It gives you:
 
-- **Vertical sticky nav rail** — numbered sections, active-section highlight via IntersectionObserver, flame progress fill on the right edge, collapses to a horizontal bar under 880px. *This is the signature element. Keep it on every page.*
+- **Vertical sticky nav rail** — numbered sections, active-section highlight via IntersectionObserver, flame progress fill on the right edge with a small mono `NN%` pill riding the fill, collapses to a horizontal bar under 880px where the pill rides the bottom edge. *This is the signature element. Keep it on every page.*
 - **auto / light / dark toggle** — tri-state, persisted to localStorage, sits in the rail foot.
 - **Full theming** including `color-scheme` and themed scrollbars.
 - **Section rhythm** — generous separation, eyebrow + hairline, big display headings.

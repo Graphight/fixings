@@ -39,6 +39,16 @@ const PLACEHOLDERS = [
   'The plausible misreading',
   'Why the right answer is right',
 ]
+const HOUSE_FONTS = ['Bricolage Grotesque', 'Newsreader', 'JetBrains Mono']
+const FALLBACKS = ['serif', 'sans-serif', 'monospace', 'Georgia', 'Helvetica Neue', 'Arial', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Times New Roman', 'inherit']
+const ALLOWED = new Set([...HOUSE_FONTS, ...FALLBACKS].map(name => name.toLowerCase()))
+// the light --ground/--flame pair of each look in reference/palettes.html
+const LOOKS = {
+  house: ['#f5ede0', '#924800'],
+  cyanotype: ['#e9eef0', '#1d4f86'],
+  verdigris: ['#e8eae7', '#1a6b5e'],
+  heather: ['#eeeaee', '#8a2c6a'],
+} as const
 const MARKS = {
   pass: ['✓ ', { color: 'success' }],
   warn: ['! ', { color: 'warning' }],
@@ -97,6 +107,25 @@ const headings = (html: string): Check => {
     : long.length === 0
       ? check('headings', 'pass', `${all.length} of ${all.length} ≤ ${HEADING_MAX} chars`)
       : check('headings', 'fail', `${long.length} over ${HEADING_MAX} chars`, long.map(text => `${text.length}  ${text}`))
+}
+
+const house = (html: string): Check => {
+  const linked = [...html.matchAll(/fonts\.googleapis\.com\/css2\?[^"'\s>]+/g)].flatMap(([url]) =>
+    [...url.matchAll(/family=([^:&]+)/g)].map(([, name = '']) => name.replace(/\+/g, ' ')),
+  )
+  const declared = [...html.matchAll(/font-family\s*:\s*([^;}{<]+)/gi)].flatMap(([, list = '']) =>
+    list.split(',').map(name => name.trim().replace(/^["']|["']$/g, '')),
+  )
+  const off = [...new Set([...linked, ...declared])].filter(name => name !== '' && !ALLOWED.has(name.toLowerCase()))
+  const root = html.match(/:root\s*\{([^}]*)\}/)?.[1] ?? ''
+  const [ground, flame] = ['ground', 'flame'].map(token => root.match(new RegExp(`--${token}\\s*:\\s*([^;]+)`))?.[1]?.trim() ?? '')
+  const look = Object.entries(LOOKS).find(([, pair]) => pair[0] === ground.toLowerCase() && pair[1] === flame.toLowerCase())?.[0]
+
+  return off.length > 0
+    ? check('house', 'fail', `${off.length} font${off.length === 1 ? '' : 's'} off the house trio`, off)
+    : look === undefined
+      ? check('house', 'warn', 'custom palette', [ground && flame ? `--ground ${ground}  --flame ${flame}` : 'no --ground/--flame in :root'])
+      : check('house', 'pass', `house fonts, ${look}`)
 }
 
 const quizzes = (html: string): Check => {
@@ -200,7 +229,7 @@ const inspect = async ($: EngineInterface, path: string): Promise<boolean> => {
     return false
   }
 
-  const checks = [dated(html), headings(html), quizzes(html), voice(html), scaffold(html), await script($, html)]
+  const checks = [dated(html), headings(html), house(html), quizzes(html), voice(html), scaffold(html), await script($, html)]
   const hash = hashOf(html)
   const now = await $.clock.now()
   const kept = await read($, page)

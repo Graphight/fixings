@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>explainer-page palettes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,600;1,6..72,400&family=JetBrains+Mono:wght@400;600&display=swap">
+
+<!--
+  PALETTE SHEET — the four looks a page may use, and the source of their hexes.
+  To apply a look: copy its .light block over the matching lines of the scaffold's :root
+  (keep --rail, --gutter and --sep), and its .dark block into both dark rules.
+  The house block is the scaffold as shipped. A look changes colours only, never fonts or sizes.
+-->
+<style>
+
+/* ── house ── */
+.look[data-look="house"] .light {
+  color-scheme: light;
+  --ground:    #F5EDE0;
+  --raise:     #EFE4D2;
+  --sink:      #E7D9C3;
+  --line:      #d8c7ac;
+  --line-soft: #e4d5bd;
+  --ink:       #3a3630;
+  --ink-mute:  #6b6154;
+  --ink-faint: #8a7d6b;
+
+  --flame:     #924800;  /* burnt orange — primary */
+  --brass:     #74501c;  /* aged brass — secondary warm */
+  --patina:    #285464;  /* steel patina — control plane */
+  --sage:      #4d5c1a;  /* dried sage — healthy */
+  --mauve:     #7e4060;  /* dusty mauve — constants */
+  --ember:     #b03434;  /* error */
+
+  --flame-wash:  #f4e2cf;
+  --patina-wash: #dfe6e6;
+  --sage-wash:   #e6e6cf;
+  --ember-wash:  #f3dcd6;
+
+  --shadow: 0 1px 0 rgba(58,54,48,.05), 0 12px 28px -22px rgba(58,54,48,.5);
+}
+.look[data-look="house"] .dark {
+  color-scheme: dark;
+  --ground:    #1a1510;
+  --raise:     #211b15;
+  --sink:      #15110d;
+  --line:      #3a3028;
+  --line-soft: #2b241d;
+  --ink:       #bfbdb6;
+  --ink-mute:  #b4a89c;
+  --ink-faint: #8a8078;
+
+  --flame:     #ff8f40;
+  --brass:     #deb074;
+  --patina:    #90aec0;
+  --sage:      #b4bc78;
+  --mauve:     #d4a8b8;
+  --ember:     #f49090;
+
+  --flame-wash:  #2e1f11;
+  --patina-wash: #172227;
+  --sage-wash:   #1f2315;
+  --ember-wash:  #2d1817;
+
+  --shadow: 0 1px 0 rgba(0,0,0,.25), 0 14px 32px -24px #000;
+}
+
+/* ── cyanotype ── */
+.look[data-look="cyanotype"] .light {
+  color-scheme: light;
+  --ground:    #E9EEF0;
+  --raise:     #DFE6EA;
+  --sink:      #D3DDE3;
+  --line:      #B5C4CE;
+  --line-soft: #CAD6DD;
+  --ink:       #1E2A33;
+  --ink-mute:  #3d4d5d;
+  --ink-faint: #506070;
+
+  --flame:     #1D4F86;  /* prussian blue — primary */
+  --brass:     #6E5320;  /* tea-toned sepia — secondary warm */
+  --patina:    #23626A;  /* ferric teal — cool */
+  --sage:      #3F5E2A;  /* pressed fern — healthy */
+  --mauve:     #6A3F70;  /* plum — fourth series */
+  --ember:     #A8322D;  /* error */
+
+  --flame-wash:  #D6E1EE;
+  --patina-wash: #D5E6E6;
+  --sage-wash:   #DDE6D4;
+  --ember-wash:  #F0DAD7;
+
+  --shadow: 0 1px 0 rgba(30,42,51,.05), 0 12px 28px -22px rgba(30,42,51,.5);
+}
+.look[data-look="cyanotype"] .dark {
+  color-scheme: dark;
+  --ground:    #0F1822;
+  --raise:     #15202C;
+  --sink:      #0B121A;
+  --line:      #2A3A4A;
+  --line-soft: #1E2B38;
+  --ink:       #C4CDD4;
+  --ink-mute:  #A3B1BD;
+  --ink-faint: #8193A3;
+
+  --flame:     #7FB6EE;
+  --brass:     #D9B77A;
+  --patina:    #7CC4C4;
+  --sage:      #A9C28A;
+  --mauve:     #CDA3D6;
+  --ember:     #F29A92;
+
+  --flame-wash:  #152A40;
+  --patina-wash: #12282A;
+  --sage-wash:   #1A2416;
+  --ember-wash:  #2C1718;
+
+  --shadow: 0 1px 0 rgba(0,0,0,.25), 0 14px 32px -24px #000;
+}
+
+/* ── verdigris ── */
+.look[data-look="verdigris"] .light {
+  color-scheme: light;
+  --ground:    #E8EAE7;
+  --raise:     #DEE2DE;
+  --sink:      #D2D8D3;
+  --line:      #B4BDB7;
+  --line-soft: #C9D0CA;
+  --ink:       #22292A;
+  --ink-mute:  #404b48;
+  --ink-faint: #535f5c;
+
+  --flame:     #1A6B5E;  /* verdigris — primary */
+  --brass:     #8A4B22;  /* raw copper — secondary warm */
+  --patina:    #3B5578;  /* roof slate — cool */
+  --sage:      #4E5E1E;  /* moss — healthy */
+  --mauve:     #74405E;  /* damson — fourth series */
+  --ember:     #A8302E;  /* error */
+
+  --flame-wash:  #D3E4DE;
+  --patina-wash: #D9DFE8;
+  --sage-wash:   #E0E4CF;
+  --ember-wash:  #EFDAD6;
+
+  --shadow: 0 1px 0 rgba(34,41,42,.05), 0 12px 28px -22px rgba(34,41,42,.5);
+}
+.look[data-look="verdigris"] .dark {
+  color-scheme: dark;
+  --ground:    #121716;
+  --raise:     #182020;
+  --sink:      #0D1211;
+  --line:      #2C3836;
+  --line-soft: #202A29;
+  --ink:       #C3CBC8;
+  --ink-mute:  #A4B0AC;
+  --ink-faint: #84918D;
+
+  --flame:     #6CBFAE;
+  --brass:     #E0A070;
+  --patina:    #95AEDA;
+  --sage:      #B2C07A;
+  --mauve:     #D6A6C4;
+  --ember:     #F29590;
+
+  --flame-wash:  #122A25;
+  --patina-wash: #18202C;
+  --sage-wash:   #1E2416;
+  --ember-wash:  #2C1817;
+
+  --shadow: 0 1px 0 rgba(0,0,0,.25), 0 14px 32px -24px #000;
+}
+
+/* ── heather ── */
+.look[data-look="heather"] .light {
+  color-scheme: light;
+  --ground:    #EEEAEE;
+  --raise:     #E6E0E7;
+  --sink:      #DCD4DE;
+  --line:      #C3B8C6;
+  --line-soft: #D6CDD8;
+  --ink:       #2D2530;
+  --ink-mute:  #4e4453;
+  --ink-faint: #63576a;
+
+  --flame:     #8A2C6A;  /* heather — primary */
+  --brass:     #6B4A2A;  /* peat — secondary warm */
+  --patina:    #39586B;  /* moor pool — cool */
+  --sage:      #4A5E2C;  /* bilberry leaf — healthy */
+  --mauve:     #735600;  /* gorse — fourth series */
+  --ember:     #B0302A;  /* error */
+
+  --flame-wash:  #F0DCEA;
+  --patina-wash: #DCE3E8;
+  --sage-wash:   #E1E6D3;
+  --ember-wash:  #F2DAD6;
+
+  --shadow: 0 1px 0 rgba(45,37,48,.05), 0 12px 28px -22px rgba(45,37,48,.5);
+}
+.look[data-look="heather"] .dark {
+  color-scheme: dark;
+  --ground:    #18131A;
+  --raise:     #201A22;
+  --sink:      #120E14;
+  --line:      #3A2F3D;
+  --line-soft: #2A222D;
+  --ink:       #CEC4CF;
+  --ink-mute:  #B3A6B5;
+  --ink-faint: #908395;
+
+  --flame:     #E58AC6;
+  --brass:     #D8B08A;
+  --patina:    #8FB3C8;
+  --sage:      #B0C287;
+  --mauve:     #E2C060;
+  --ember:     #F5948C;
+
+  --flame-wash:  #2E1828;
+  --patina-wash: #162129;
+  --sage-wash:   #1E2417;
+  --ember-wash:  #2E1718;
+
+  --shadow: 0 1px 0 rgba(0,0,0,.25), 0 14px 32px -24px #000;
+}
+
+/* ── sheet ───────────────────────────────────────────── */
+* { box-sizing: border-box; }
+body { margin: 0; padding: 2.5rem clamp(1rem, 4vw, 3rem) 5rem; background: #e6e6e3; color: #222;
+       font: 18px/1.62 "Newsreader", Georgia, serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
+code, .mono { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-variant-ligatures: none; }
+.look { max-width: 1400px; margin: 3rem auto 0; }
+.look > h2 { font-size: 1.6rem; }
+.look > p { margin: .2rem 0 1rem; max-width: 60ch; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 1rem; }
+.light, .dark { background: var(--ground); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 1.5rem; box-shadow: var(--shadow); }
+.eyebrow { font-family: "JetBrains Mono", monospace; font-size: .68rem; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-faint); }
+.light h3, .dark h3 { font-size: clamp(1.7rem, 3.2vw, 2.45rem); line-height: 1.1; margin: .3rem 0 .6rem; }
+.sample p { margin: 0 0 .6rem; }
+.sample .mute { color: var(--ink-mute); }
+.sample a { color: var(--flame); text-underline-offset: 3px; }
+.sample code { color: var(--brass); background: var(--sink); padding: .05rem .3rem; border-radius: 3px; font-size: .85em; }
+.rail-demo { display: flex; gap: .6rem; align-items: center; margin: .8rem 0 1.2rem; font-family: "Bricolage Grotesque", sans-serif; font-size: .82rem; font-weight: 600; }
+.rail-demo .on { color: var(--flame); background: var(--flame-wash); border-left: 2px solid var(--flame); padding: .42rem .6rem; border-radius: 0 4px 4px 0; }
+.rail-demo .off { color: var(--ink-mute); padding: .42rem .6rem; }
+.rail-demo .pct { font-family: "JetBrains Mono", monospace; font-size: .62rem; color: var(--flame); background: var(--ground); border: 1px solid var(--flame); border-radius: 3px; padding: .05rem .3rem; }
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: .6rem; }
+.chip { font-family: "JetBrains Mono", monospace; font-size: .62rem; line-height: 1.35; color: var(--ink-mute); }
+.chip i { display: block; height: 2.4rem; border-radius: 4px; border: 1px solid var(--line-soft); margin-bottom: .25rem; }
+.chip b { display: block; font-weight: 600; color: var(--ink); }
+</style>
+
+<h1>explainer-page palettes</h1>
+<p>Four looks: the house default and three presets. Each panel draws its sample and chips from that look's own tokens, so what you see here is what a page gets.</p>
+
+<section class="look" data-look="house">
+  <h2>House</h2>
+  <p>Letterpress stock and a burnt-orange flame: the scaffold as shipped, and the default.</p>
+  <div class="pair"><div class="light"></div><div class="dark"></div></div>
+</section>
+
+<section class="look" data-look="cyanotype">
+  <h2>Cyanotype</h2>
+  <p>A sun-printed blueprint: iron-salt paper, Prussian-blue lines, the brown of a tea-toned print.</p>
+  <div class="pair"><div class="light"></div><div class="dark"></div></div>
+</section>
+
+<section class="look" data-look="verdigris">
+  <h2>Verdigris</h2>
+  <p>A weathered copper roof on wet slate: green-blue oxide, raw copper where the patina has worn through.</p>
+  <div class="pair"><div class="light"></div><div class="dark"></div></div>
+</section>
+
+<section class="look" data-look="heather">
+  <h2>Heather</h2>
+  <p>An upland moor in late summer: heather bloom over grey mist, peat, bilberry leaf and gorse.</p>
+  <div class="pair"><div class="light"></div><div class="dark"></div></div>
+</section>
+
+<script>
+var TOKENS = ['ground','raise','sink','line','line-soft','ink','ink-mute','ink-faint',
+              'flame','brass','patina','sage','mauve','ember',
+              'flame-wash','patina-wash','sage-wash','ember-wash'];
+document.querySelectorAll('.light, .dark').forEach(function (panel) {
+  var style = getComputedStyle(panel);
+  var chips = TOKENS.map(function (t) {
+    var hex = style.getPropertyValue('--' + t).trim();
+    return '<div class="chip"><i style="background:var(--' + t + ')"></i><b>--' + t + '</b>' + hex + '</div>';
+  }).join('');
+  panel.innerHTML =
+    '<div class="sample">' +
+      '<div class="eyebrow">' + panel.className + ' · 02 · the token slots</div>' +
+      '<h3>Heading in Bricolage Grotesque</h3>' +
+      '<p>Body text in Newsreader at the house 18px, with a <a href="#">flame link</a> and inline <code>code in brass</code>.</p>' +
+      '<p class="mute">Muted ink for asides and captions.</p>' +
+      '<div class="rail-demo"><span class="on">03 Current section</span><span class="off">04 Next</span><span class="pct">42%</span></div>' +
+    '</div>' +
+    '<div class="chips">' + chips + '</div>';
+});
+</script>
