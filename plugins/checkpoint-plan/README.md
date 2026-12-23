@@ -86,6 +86,30 @@ The pane opens by itself when `ship-plan` starts: on the model's `Skill` call on
 It does not hook `skill.prompt`, because on an Enterprise plan the managed `cc-plugin-sec-default` plugin, seated first in the chain since Claude Code 2.1.316, passes that event to the core before any user-installed plugin's hook runs.
 A typed `/ship-plan` opens it at any width; a `Skill` call in a terminal narrower than the 144 columns the engine needs for an unasked pane gets a toast saying to widen the terminal or run `/plan-timeline`.
 
+## Evals
+
+Both cases ask for a plan in the same invented repo, a small tool library in `evals/shared/toolshed/`, and each has an obvious approach and a better one that only the code shows.
+The prompt holds every decision and does not hint at the better approach, because a run has nobody to interview.
+
+- `evals/pauses-a-membership/`: the obvious plan stores a pause in a new table or column and adds a paused check to borrowing, the door list and the mails.
+  A membership is already a list of dated terms, and all of those places look for a term that covers today, so ending the term now and starting another on the return day needs none of the checks.
+- `evals/adds-a-care-note/`: a note in a new `items` column is erased by the nightly stock feed, which replaces whole rows.
+  A note in its own table survives, but a worn-out item's replacement takes over its asset number, so the note then describes a different tool.
+
+A judge model decides whether the better approach was chosen or weighed (`better-option`), whether the plan contradicts a short list of facts about the code, and whether it keeps to the decisions.
+Code decides the plan's format, the skill's limit of three sentences a stage, that no stage creates a branch, and that nothing but `plan.md` was written.
+Whether the skill fired is shown, not scored.
+
+```sh
+PATH="./bin:$PATH" claude plugin eval plugins/checkpoint-plan --scaffold --allow-tools Bash Write Edit \
+  --model claude-opus-5-6 --judge-model sonnet --no-publish --max-cost-usd 13
+```
+
+The `PATH` prefix makes the run use a `bin/git` that calls Homebrew's `git`, because Apple's `/usr/bin/git` fails inside the macOS sandbox.
+In an eval run `EnterPlanMode`, `ExitPlanMode` and `AskUserQuestion` do not exist, the `interview` skill is not loaded, and writes to `~/.claude/plans` are denied.
+So the prompt asks for the plan in `plan.md`, and the evals grade the plan only: not the interview, the approval gate, the plan file's name or the sidecar.
+A run without the plugin fails `plan-format` and `stage-text-limit` by construction, so compare the arms on the other graders.
+
 ## Known limits
 
 - The estimate and the p50 and p90 thresholds come from constants measured on 09 Oct 2026 (p50 1.6 minutes, p90 5.4 minutes) until ten runs are stored.
@@ -103,3 +127,11 @@ The screenshot is this plugin's own `ship-plan` run on 2026-11-03, drawn by the 
 The halted picture was staged the same day, from a hand-written plan and sidecar in the tide-table scenario that `tools/demo/ship-plan/` records.
 Whether `execute-stage` forks into `plan-executor` once installed from fixings is still to be checked and recorded here.
 Whether the pane opens on an Enterprise-plan machine where `cc-plugin-sec-default` is seated is still to be checked and recorded here.
+
+On 22 Dec 2026 the evals ran on Opus 5.6, three times with the plugin and three without, for each case.
+The arms differed only on the plan's format, which the plugin's three runs a case all had.
+In all 12 runs the decisions were kept, no fact was contradicted, no stage created a branch and no source file changed.
+No run chose or weighed the better way to pause a membership, and every run found both problems with the care note, also after that case was made harder once.
+Every plan with the plugin had at least one stage longer than the skill's limit of three sentences.
+A run cost about $0.50 with or without the plugin, plus about $0.35 for the Sonnet judge, and took 78 to 127 seconds.
+Each grader was seen failing on a deliberately bad plan.

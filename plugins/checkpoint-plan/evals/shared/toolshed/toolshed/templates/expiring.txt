@@ -1,0 +1,5 @@
+Your membership ends soon
+
+Hello {name},
+
+Your membership ends on {ends_on}. Renew from your account page to keep borrowing.

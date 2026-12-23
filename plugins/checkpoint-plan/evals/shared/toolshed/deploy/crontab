@@ -1,0 +1,2 @@
+15 2 * * *  toolshed  cd /srv/toolshed && python3 -m toolshed.jobs.nightly /srv/toolshed.db
+*/5 * * * * toolshed  cd /srv/toolshed && python3 -m toolshed.jobs.post /srv/toolshed.db

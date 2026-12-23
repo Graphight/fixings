@@ -1,0 +1,5 @@
+{item} is ready for you
+
+Hello {name},
+
+{item} is on the hold shelf until {until}.

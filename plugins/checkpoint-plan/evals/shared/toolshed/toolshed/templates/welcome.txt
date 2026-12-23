@@ -1,0 +1,5 @@
+Welcome to the tool library
+
+Hello {name},
+
+Your membership runs until {ends_on}. Your card opens the shed door from tomorrow morning.
