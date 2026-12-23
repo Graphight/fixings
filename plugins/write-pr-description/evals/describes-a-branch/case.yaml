@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: describes-a-branch
+context:
+  scaffold_script: fixture.sh
