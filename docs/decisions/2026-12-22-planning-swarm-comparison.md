@@ -1,6 +1,6 @@
 # Planning swarm comparison
 
-- Status: Proposed
+- Status: Accepted
 - Created: 2026-12-22
 - Reflects: branch `skill-evals` at `2b5ebf9`, `checkpoint-plan` 0.1.7, eval runs on Claude Code 2.1.356 on 2026-12-22
 
@@ -13,7 +13,10 @@ A control with no agents, one paragraph telling the planner to weigh two other a
 
 **Recommendation:** ship neither swarm.
 Add the control's paragraph instead, if you want the plan to show the alternatives it turned down.
-The choice is open.
+
+**The choice, 2026-12-23:** ship neither swarm and leave `checkpoint-plan` as it is.
+The control's paragraph was not added either.
+A swarm may be tested again for planning work in a large codebase, which these tasks do not cover.
 
 ## Context
 In the audit (`2026-12-22-opus-5-6-skill-audit.md`) no plan found the better way to pause a membership.
@@ -161,8 +164,7 @@ Fisher's exact test, two-sided, without correction for the number of comparisons
 - **Tune either swarm on these tasks**, for example by passing all nine answers on instead of one per team: not done, because the tasks would then no longer be a fair test.
 
 ## Consequences & open questions
-- **To choose:** ship the control's paragraph, ship `angles`, or change nothing.
-  Nothing in the skill has changed.
+- Nothing in the skill has changed.
 - The control's gain is an option named in the plan, not a different plan.
   Its paragraph asks for alternatives, so a plan that lists them is partly the instruction being followed.
   `today` may weigh an option and not write it down; its reasoning is hidden in the transcript, so this cannot be checked.
