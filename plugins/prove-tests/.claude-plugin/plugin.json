@@ -1,6 +1,6 @@
 {
   "name": "prove-tests",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Proves tests are real by breaking the code they guard and checking they fail for the right reason",
   "author": {
     "name": "Tom Marsh"

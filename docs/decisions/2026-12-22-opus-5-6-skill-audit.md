@@ -1,12 +1,13 @@
 # Opus 5.6 skill audit
 
-- Status: Proposed
+- Status: Accepted
 - Created: 2026-12-22
-- Reflects: branch `skill-evals` at `c8e7020`, eval runs on Claude Code 2.1.356 on 2026-12-22, and one interactive session the same day
+- Reflects: branch `skill-evals`, the audit at `c8e7020` and the check on the changes made after it, eval runs on Claude Code 2.1.356 on 2026-12-22, and one interactive session the same day
 
 ## Summary
 The evals of `prove-tests`, `write-pr-description`, `github-pr-review` and `checkpoint-plan` ran with and without the plugin on Opus 5.6, with it on Opus 5.5, and with changed pins.
-No skill, pin or version has changed; the candidates at the end await a choice, and this record becomes `Accepted` with that choice written in.
+Three skills changed as a result: `execute-stage` names its agent with the plugin prefix, `write-pr-description` limits what may be put back after the trim, and `checkpoint-plan` allows a `Test:` line beside three sentences.
+The model and effort pins stay.
 
 ## Context
 The skills were written for earlier models, so some instructions and pins may no longer earn their cost.
@@ -104,6 +105,32 @@ The with and without arms also differ in effort where the skill pins one:
 | 7 | `prove-tests`: the `max_tests` default | The README says the default of 10 is not filled in. On 2.1.356 it is: all nine eval runs and a headless probe read `10`, and the probe read `3` when set to 3. | **No skill change.** Correct the README; the fallback of 10 still covers older versions. |
 | 8 | `write-pr-description` evals: do not count `...` inside backticks as a sentence end | Three false failures on Opus 5.5. | **Do it.** |
 
+### The choice
+Candidates 1, 2, 3 and 8 were made, and the README correction in 7; 4 and 5 keep the pins, and 6 waits for a case with a false finding.
+
+- `execute-stage` has `agent: checkpoint-plan:plan-executor`.
+- `write-pr-description`: at most one sentence may be put back, where it was; nothing else changes and every limit still holds.
+- `checkpoint-plan`: a stage is at most three sentences on what and why, plus one optional `Test:` line.
+- `...` no longer ends a sentence in `judgement-calls-limit`, `summary-limit` and `stage-text-limit`, which share the pattern.
+
+### The check on the changes
+Run on Opus 5.6 with the plugin only; each changed wording is the first one tried.
+
+| Change | Runs | Result |
+| --- | --- | --- |
+| `execute-stage` agent | 1 headless, typed, on a throwaway repo | the transcript names `checkpoint-plan:plan-executor`; one stage built, ticked and recorded, nothing committed |
+| `write-pr-description` | 5 | every limit held 5 of 5, against 1 of 3 before; the trimmed text survived with one thing put back each time |
+| `checkpoint-plan` | 3 a case | 0 of 28 stages over the limit, against 15 of 26 before; `better-option` still 0 of 3 on the pause case, every other grader passed |
+
+- In four of the five descriptions the thing put back was a clause joined to an existing sentence, not a sentence of its own.
+  One of those also changed an "and" to "but", and did not say what it had put back.
+- The `Test:` lines are 16 to 77 words long; the limit is one line, not a length.
+- In the harness, each changed pattern failed on a canned bad answer; the two description graders passed on an Opus 5.5 description that had failed wrongly, and the stage grader on a canned good plan and the six new ones.
+  All nine descriptions saved from the audit pass the corrected limits, and all twelve saved plans still fail the new stage limit.
+- Not checked: `execute-stage` started by a `Skill` call, as `ship-plan` does (the probe plugin's scoped name did work that way), and either changed wording on Opus 5.5 or Sonnet.
+
+The check cost $6.35 with its judges, out of a limit of $15.
+
 ### Limits
 - Three runs a case, one or two cases a skill, in small invented repos: a difference of one run is noise.
 - A run without the plugin fails the format graders by construction, so those are listed as what the skill adds, not as a win.
@@ -118,4 +145,4 @@ The agent-name probe reached its own $0.30 ceiling after five of six runs; every
 ### Running it again
 Each plugin's README has its command.
 For the runs with the plugin only, add `--ablation none` and `--judge-model sonnet`; for a variant, copy the plugin, change only its frontmatter and pass the copy's path.
-Results and traces are on the machine that ran them, in `~/.cache/model-audit/fixings/`: `opus56/` for the reused runs, `stage5/` for the new ones, `probes/` for the pin probes.
+Results and traces are on the machine that ran them, in `~/.cache/model-audit/fixings/`: `opus56/` for the reused runs, `stage5/` for the new ones, `probes/` for the pin probes, `stage6/` for the check on the changes.

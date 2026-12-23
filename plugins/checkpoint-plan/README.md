@@ -97,7 +97,7 @@ The prompt holds every decision and does not hint at the better approach, becaus
   A note in its own table survives, but a worn-out item's replacement takes over its asset number, so the note then describes a different tool.
 
 A judge model decides whether the better approach was chosen or weighed (`better-option`), whether the plan contradicts a short list of facts about the code, and whether it keeps to the decisions.
-Code decides the plan's format, the skill's limit of three sentences a stage, that no stage creates a branch, and that nothing but `plan.md` was written.
+Code decides the plan's format, the skill's limit of three sentences and one optional `Test:` line a stage, that no stage creates a branch, and that nothing but `plan.md` was written.
 Whether the skill fired is shown, not scored.
 
 ```sh
@@ -114,7 +114,6 @@ A run without the plugin fails `plan-format` and `stage-text-limit` by construct
 
 - The estimate and the p50 and p90 thresholds come from constants measured on 09 Oct 2026 (p50 1.6 minutes, p90 5.4 minutes) until ten runs are stored.
 - Runs stored under the old `plan-progress` store are not migrated, so the constants apply again until ten runs are stored under this plugin.
-- `execute-stage` names `agent: plan-executor`, a bare name; if a live run does not fork into the agent, the field must become `checkpoint-plan:plan-executor`.
 - The plan must follow the `- [ ] N. Title` checkbox shape that `checkpoint-plan` writes; other plan files draw no stages.
 - A typed `/ship-plan` that another plugin's `prompt.submit` hook drops still opens the pane and starts a fresh run, because the run starts before the prompt is passed on.
 - VS Code is not a target for the pane.
@@ -125,13 +124,19 @@ A run without the plugin fails `plan-format` and `stage-text-limit` by construct
 `claude plugin test` runs 67 tests in `tests/`, covering the plan parser, the sidecar, the feeds, the terminal and Desktop drawings, the redraw timer, the store and the notifications; all 67 passed.
 The screenshot is this plugin's own `ship-plan` run on 2026-11-03, drawn by the source `plan-progress` mod, whose drawing code this plugin carries with only its plugin name changed.
 The halted picture was staged the same day, from a hand-written plan and sidecar in the tide-table scenario that `tools/demo/ship-plan/` records.
-Whether `execute-stage` forks into `plan-executor` once installed from fixings is still to be checked and recorded here.
+On 22 Dec 2026 a headless `/checkpoint-plan:execute-stage`, loaded with `--plugin-dir` on a throwaway repo, forked into `checkpoint-plan:plan-executor`, built one stage of two, ticked its box and wrote its sidecar line.
+The skill has to name the agent with its plugin prefix: the bare `plan-executor` falls back to `general-purpose`.
+Not checked: the same fork from an installed copy, or from the `Skill` call `ship-plan` makes.
 Whether the pane opens on an Enterprise-plan machine where `cc-plugin-sec-default` is seated is still to be checked and recorded here.
 
 On 22 Dec 2026 the evals ran on Opus 5.6, three times with the plugin and three without, for each case.
 The arms differed only on the plan's format, which the plugin's three runs a case all had.
 In all 12 runs the decisions were kept, no fact was contradicted, no stage created a branch and no source file changed.
 No run chose or weighed the better way to pause a membership, and every run found both problems with the care note, also after that case was made harder once.
-Every plan with the plugin had at least one stage longer than the skill's limit of three sentences.
+Every plan with the plugin had at least one stage longer than the limit of that version, three sentences with no `Test:` line.
 A run cost about $0.50 with or without the plugin, plus about $0.35 for the Sonnet judge, and took 78 to 127 seconds.
 Each grader was seen failing on a deliberately bad plan.
+
+The same day, 0.1.7 allowed a `Test:` line beside the three sentences, and the evals ran three times a case with the plugin.
+All 28 stages in the six plans kept the limit, and each used its `Test:` line, of 16 to 77 words.
+The better way to pause a membership was still not found in any run; every other grader passed.

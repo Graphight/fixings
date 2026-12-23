@@ -54,4 +54,9 @@ With the plugin, the headings, the Summary, Out of scope and Judgement calls lim
 Two of the three broke the Test plan limit: the trim agent returned one line per checkbox, and the main model then rewrote two of them as a paragraph.
 An earlier single run broke the Judgement calls limit the same way, by putting back a sentence the trim had cut.
 Each grader was seen failing on a deliberately bad description.
+
+The same day, 0.2.2 limited what may be put back after the trim to one sentence, and the eval ran five times with the plugin.
+Every limit held in all five, and each description was the trimmed text with one thing put back: a whole sentence once, a clause added to a sentence four times.
+One run also changed an "and" to "but" in that sentence, and did not say what it had put back.
+
 The model wrote every one of these on Opus, not the pinned `sonnet`, because the pin applies only when the skill is typed as a slash command.

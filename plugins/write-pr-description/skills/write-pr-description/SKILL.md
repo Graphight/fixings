@@ -159,6 +159,7 @@ Give it this instruction:
 > *"Below is a draft pull request description. Cut it down. Default to deleting any sentence unless it changes what a reviewer would do — what they look at, what they question, what they run. Delete: anything restating the diff, any sentence explaining why a choice was reasonable rather than what the choice was, any preamble, any sentence that would survive unchanged on a different PR, and any adjective doing no work. Enforce these limits, cutting whole items rather than shortening every line: Summary 3 sentences, Out of scope 4 bullets, Judgement calls 4 items of 2 sentences, Evidence (if present) at most two lines of prose around one table or block with anything longer folded (a derived `speedup ×` or `savings %` column must survive, and a before/after with both keeps one table for each), Test plan one line per checkbox with no prose. Preserve all markdown formatting, backticks, links, and section headings exactly. Return the trimmed description only, with no commentary."*
 
 Post the returned version, not your draft.
-If the agent cut something you believe a reviewer genuinely needs, put that one thing back and say which, rather than restoring the draft wholesale.
+If the agent cut something you believe a reviewer genuinely needs, put back at most one sentence, where it was, and say which.
+Change nothing else, and keep every limit above.
 
 With `--out <path>`, write that final version, raw and unfenced, to the path.

@@ -36,8 +36,9 @@ Break the work into stages. Each stage must be:
 
 For each stage, give:
 1. A one-line title.
-2. What changes and why, in two or three sentences — no more.
-3. A ready-to-use one-line commit message that tightly encapsulates the stage; match the repo's existing commit style.
+2. What changes and why, in at most three sentences.
+3. Optionally, one `Test:` line: what the stage's tests or checks must cover.
+4. A ready-to-use one-line commit message that tightly encapsulates the stage; match the repo's existing commit style.
 
 Present the whole staged plan through the `ExitPlanMode` tool, headed by the decisions the interview settled — that is the approval gate, for the decisions and the stages together.
 Do not start work until the user approves it there.
@@ -76,7 +77,8 @@ The file is a checklist — one unticked box per stage, in order — headed by t
 ## Stages
 
 - [ ] 1. <stage title>
-  <what changes and why, two or three sentences>
+  <what changes and why, at most three sentences>
+  Test: <optional, one line: what the tests or checks must cover>
   commit: <the one-line commit message>
 
 - [ ] 2. ...
