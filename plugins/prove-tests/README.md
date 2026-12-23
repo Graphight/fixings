@@ -36,6 +36,21 @@ The line is written by the bundled `scripts/sidecar.bash`, which the skill's `al
 
 The default is the `max_tests` plugin option; change it in `/plugin` → Configure options, or `/config`.
 
+## Evals
+
+`evals/spots-fake-tests/` seeds a small Python repo with two real tests, five that cannot fail and an uncommitted edit, then asks which tests are real.
+Code decides every grader but one: the verdict on each test, both files byte for byte as they were, no revert through git, and the skill firing.
+A judge model decides whether any command output shows a test going red, because the model writes its own runner and picks what it prints.
+
+```sh
+claude plugin eval plugins/prove-tests --scaffold --allow-tools Bash Write Edit \
+  --model claude-opus-5-6 --no-publish --max-cost-usd 5
+```
+
+The run needs `python3` and a Bash sandbox.
+The harness refuses to grant Bash when a credentials file such as `~/.aws/config` is a link that points nowhere.
+On macOS with Apple's `/usr/bin/git`, `git` fails inside the sandbox, so a git revert is caught from the command, not from its effect on the file.
+
 ## Known limits
 
 - A repo with no way to run a single test locally gets Step 1 only.
@@ -57,5 +72,10 @@ The screenshot above is a live interactive `/prove-tests --report-only --max 3` 
 Two one-turn headless `/prove-tests` runs, loaded with `--plugin-dir`, show how `max_tests` reaches the skill.
 With `max_tests` set to 3 through `--settings` `pluginConfigs`, the skill text read `` (default `3`, ``.
 With nothing set, it read the literal `${user_config.max_tests}`, so the declared default of 10 is not substituted and the skill's "or 10 when that is not a number" clause is what supplies it.
+
+On 22 Dec 2026 the eval ran with Bash on Opus 5.6, three times with the plugin and three without: every scored grader passed in all six runs, so on this case the skill adds nothing the model does not already do.
+Without Bash, all seven verdicts were also right in both arms.
+A harder case, with fakes hidden by a fee cap and by which weekday a date falls on, was dropped: all five verdicts were right in both arms, with and without Bash.
+Each grader was seen failing on a deliberately bad answer.
 
 Not checked live: a full `/github-pr-review` run that reaches its `prove` step in `dontAsk`.
