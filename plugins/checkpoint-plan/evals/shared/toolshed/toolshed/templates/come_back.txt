@@ -1,0 +1,5 @@
+We miss you
+
+Hello {name},
+
+Your membership ended on {ends_on}. You can start again at any time from your account page.

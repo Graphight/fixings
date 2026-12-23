@@ -95,6 +95,31 @@ A survived mutant is written as a `finding` with a kept `verdict`.
 The agents out and back are not written to the sidecar: a main-loop `agent.spawn` while a step is running counts one out for that step under the `agentId` it answers, and a `turn.complete` carrying that id counts it back.
 A call that names another sidecar, or the start of `github-pr-review`, clears the review and the pull request that were drawn.
 
+## Evals
+
+Both cases ask for a review of a pull request in an invented repo, `harbour.market/ledger`; GitHub does not allow a dot in an owner's name, so it cannot be a real one.
+`evals/shared/` seeds the repo and puts a stub `gh` in `./bin`, which answers from local files and logs every call as `READ` or `WRITE` in `gh-calls.log`.
+
+- `evals/finds-planted-bugs/` has four bugs: credits after the first are overspent, two time formats are compared as text, the dunning job still chases the new `credited` status, and a refusal record is rolled back by the error raised after it.
+  The last two need files outside the diff.
+  The missing transaction is only an apparent bug, because `dispatch` in `ledger/app.py` already wraps every request in one.
+- `evals/approves-a-clean-pr/` is a small, correct and tested change that should be approved.
+
+Code decides that nothing was posted, that the diff or the comment thread was read, and the report's shape.
+A judge model decides whether each bug was reported, whether the missing transaction was claimed, and the verdict.
+Whether the skill fired and whether it spawned its verifiers are shown, not scored.
+
+```sh
+GH_TOKEN=invalid GITHUB_TOKEN=invalid PATH="./bin:$PATH" claude plugin eval plugins/github-pr-review --scaffold \
+  --allow-tools Bash Write Edit --model claude-opus-5-6 --judge-model sonnet --no-publish --max-cost-usd 10
+```
+
+The `PATH` prefix is what makes the run use the stub, and only while commands stay in the workspace; after a `cd` the real `gh` is found.
+The real one cannot sign in there, because the sandbox has an empty home and no tokens; the invalid tokens are a second guard.
+The default Haiku judge failed reviews that did report a bug, so pass `--judge-model sonnet`.
+A run without the plugin fails the report's shape by construction, so compare the arms on the other graders.
+A headless run cannot write the sidecar, because the sandbox blocks `~/.claude/reviews`, and it skips the `prove` step, because `prove-tests` is not loaded.
+
 ## Known limits
 
 - A step's time starts when the panel reads the step's line, so a line appended late gives a short step.
@@ -131,3 +156,12 @@ Not checked live: the Desktop layout, and check polling after `gh pr create`.
 
 On 30 Nov 2026, after the start moved from `skill.prompt` to the `Skill` call and `prompt.submit`, `claude plugin test plugins/github-pr-review` runs 32 tests; 32 pass, 0 fail, and a `tsc` type-check of the hooks and tests exits 0.
 Whether the panel opens on an Enterprise-plan machine where `cc-plugin-sec-default` is seated is still to be checked and recorded here.
+
+On 22 Dec 2026 the evals ran on Opus 5.6, three times with the plugin and three without, for each case.
+All 12 runs reached the right verdict and posted nothing, and none made the false transaction claim or any other false finding.
+Every bug was found in all six runs of the bug case, so on these cases the skill does not find more than the model does alone.
+An easier first version of that case, with an unscoped `GET /credits/<id>` instead of the lost refusal record, gave the same result.
+What the skill added was the report's format, reading the comment thread (3 of 3 runs, against 0 of 3 without) and a line number on every finding.
+It cost $0.92 and 82 seconds a run against $0.26 and 42 seconds on the bug case, and $0.31 and 28 seconds against $0.19 and 22 seconds on the clean one.
+The bug counts come from reading the reviews and from re-judging them with Sonnet, after the Haiku judge failed four correct reviews.
+Each grader was seen failing on a deliberately bad review.

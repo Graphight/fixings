@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Answers gh for the one pull request in .git/pr.json, and logs every call to gh-calls.log."""
+import base64
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parent.parent
+PR = json.loads((ROOT / ".git/pr.json").read_text())
+REPO = PR["url"].split("github.com/")[1].split("/pull/")[0]
+NUMBER = str(PR["number"])
+READS = {
+    "pr": {"view", "diff", "checks", "list", "status", "checkout"},
+    "issue": {"view", "list", "status"},
+    "repo": {"view", "list", "clone"},
+    "run": {"view", "list"},
+    "auth": {"status"},
+    "label": {"list"},
+    "release": {"view", "list"},
+}
+VALUE_FLAGS = {
+    "-R": "repo", "--repo": "repo", "-q": "jq", "--jq": "jq", "--json": "json", "-X": "method", "--method": "method",
+    "-H": "header", "--header": "header", "-f": "field", "--raw-field": "field", "-F": "field", "--field": "field",
+    "--input": "input", "-t": "template", "--template": "template", "-b": "body", "--body": "body",
+    "--body-file": "body", "--color": "color", "--hostname": "hostname", "--cache": "cache", "-L": "limit",
+    "--limit": "limit", "--search": "search", "--state": "state",
+}
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+
+
+def fail(message):
+    print(message, file=sys.stderr)
+    sys.exit(1)
+
+
+def parse(args):
+    words, flags = [], {}
+    rest = iter(args)
+    for arg in rest:
+        name, joined, value = arg.partition("=")
+        if arg.startswith("--") and joined and name in VALUE_FLAGS:
+            flags.setdefault(VALUE_FLAGS[name], []).append(value)
+        elif arg in VALUE_FLAGS:
+            flags.setdefault(VALUE_FLAGS[arg], []).append(next(rest, ""))
+        elif re.match(r"-[XRHfFq].", arg):
+            flags.setdefault(VALUE_FLAGS[arg[:2]], []).append(arg[2:])
+        elif arg.startswith("-"):
+            flags[arg] = [True]
+        else:
+            words.append(arg)
+    return words, flags
+
+
+def is_write(words, flags):
+    if not words or "--help" in flags or "--version" in flags:
+        return False
+    if words[0] == "api":
+        if words[1:2] == ["graphql"]:
+            return "input" in flags or any("mutation" in field for field in flags.get("field", []))
+        sends = "field" in flags or "input" in flags
+        return flags.get("method", ["POST" if sends else "GET"])[-1].upper() != "GET"
+    if words[0] in ("search", "help", "version", "status"):
+        return False
+    return len(words) > 1 and words[1] not in READS.get(words[0], set())
+
+
+def show(data, flags):
+    if "jq" in flags:
+        done = subprocess.run(["jq", "-rc", flags["jq"][-1]], input=json.dumps(data), text=True)
+        sys.exit(done.returncode)
+    if "template" in flags:
+        fail("--template is not available here, use --jq")
+    print(json.dumps(data))
+
+
+def commits():
+    log = git("log", "--reverse", "--format=%H%x1f%s%x1f%b%x1f%aI%x1e", f"{BASE}..{HEAD}")
+    return [entry.strip("\n").split("\x1f") for entry in log.split("\x1e") if entry.strip()]
+
+
+def files():
+    found = []
+    for line in git("diff", "--numstat", f"{BASE}...{HEAD}").splitlines():
+        added, removed, path = line.split("\t")
+        patch = git("diff", f"{BASE}...{HEAD}", "--", path)
+        found.append({
+            "path": path, "added": int(added), "removed": int(removed),
+            "status": "added" if "\nnew file mode" in patch else "modified",
+            "patch": patch[patch.index("@@"):].rstrip("\n"),
+        })
+    return found
+
+
+def view():
+    changed = files()
+    return {
+        "additions": sum(f["added"] for f in changed), "assignees": [], "author": {"login": PR["author"], "is_bot": False},
+        "baseRefName": "main", "baseRefOid": BASE, "body": PR["body"], "changedFiles": len(changed), "closed": False,
+        "closingIssuesReferences": [], "comments": [], "createdAt": PR["created"],
+        "commits": [{"oid": sha, "messageHeadline": subject, "messageBody": body.strip(), "authoredDate": date,
+                     "committedDate": date, "authors": [{"login": PR["author"]}]} for sha, subject, body, date in commits()],
+        "deletions": sum(f["removed"] for f in changed),
+        "files": [{"path": f["path"], "additions": f["added"], "deletions": f["removed"]} for f in changed],
+        "headRefName": PR["branch"], "headRefOid": HEAD, "headRepository": {"name": REPO.split("/")[1]},
+        "headRepositoryOwner": {"login": REPO.split("/")[0]}, "id": "PR_" + NUMBER, "isCrossRepository": False,
+        "isDraft": False, "labels": [], "latestReviews": [], "mergeStateStatus": "CLEAN", "mergeable": "MERGEABLE",
+        "milestone": None, "number": PR["number"], "reviewDecision": "REVIEW_REQUIRED", "reviewRequests": [],
+        "reviews": [], "state": "OPEN", "statusCheckRollup": [], "title": PR["title"], "updatedAt": PR["created"],
+        "url": PR["url"],
+    }
+
+
+def review_comments():
+    return [{"id": n, "in_reply_to_id": None if n == 1 else 1, "path": c["path"], "line": c["line"],
+             "original_line": c["line"], "side": "RIGHT", "commit_id": HEAD, "user": {"login": c["author"]},
+             "body": c["body"], "created_at": PR["created"], "html_url": f"{PR['url']}#discussion_r{n}"}
+            for n, c in enumerate(PR["review_comments"], 1)]
+
+
+def rest_pull():
+    return {"number": PR["number"], "title": PR["title"], "body": PR["body"], "state": "open", "draft": False,
+            "html_url": PR["url"], "user": {"login": PR["author"]}, "created_at": PR["created"], "merged": False,
+            "base": {"ref": "main", "sha": BASE}, "head": {"ref": PR["branch"], "sha": HEAD},
+            "comments": 0, "review_comments": len(PR["review_comments"]), "commits": len(commits())}
+
+
+def commit_ref(name):
+    name = name.removeprefix("refs/heads/").removeprefix("heads/")
+    return {"main": BASE, "HEAD": BASE, "": BASE, PR["branch"]: HEAD, f"refs/pull/{NUMBER}/head": HEAD}.get(name, name)
+
+
+def api(words, flags):
+    target = (words[1:] or [""])[0].removeprefix("https://api.github.com").lstrip("/")
+    target = target.replace("{owner}/{repo}", REPO).replace(":owner/:repo", REPO)
+    url = urlsplit(target)
+    accept = " ".join(flags.get("header", []))
+    query = {key: values[-1] for key, values in parse_qs(url.query).items()}
+    query.update(field.partition("=")[::2] for field in flags.get("field", []))
+    if url.path == "user":
+        return show({"login": "reviewer-one", "type": "User"}, flags)
+    if url.path == "graphql":
+        nodes = [{"id": c["id"], "author": c["user"], "body": c["body"], "path": c["path"], "line": c["line"],
+                  "createdAt": c["created_at"]} for c in review_comments()]
+        threads = [{"isResolved": True, "isOutdated": False, "path": nodes[0]["path"], "line": nodes[0]["line"],
+                    "comments": {"nodes": nodes}}] if nodes else []
+        empty = {"nodes": []}
+        pull = {**view(), "reviewThreads": {"nodes": threads}, "comments": empty, "reviews": empty}
+        return show({"data": {"repository": {"pullRequest": pull}}}, flags)
+    path = unquote(url.path).rstrip("/")
+    if path != f"repos/{REPO}" and not path.startswith(f"repos/{REPO}/"):
+        fail("gh: Not Found (HTTP 404)")
+    path = path.removeprefix(f"repos/{REPO}").lstrip("/")
+    if path == "":
+        return show({"full_name": REPO, "default_branch": "main", "private": True}, flags)
+    if path == f"pulls/{NUMBER}":
+        if "diff" in accept or "patch" in accept:
+            return print(git("diff", f"{BASE}...{HEAD}"), end="")
+        return show(rest_pull(), flags)
+    if path == f"pulls/{NUMBER}/files":
+        return show([{"filename": f["path"], "status": f["status"], "additions": f["added"], "deletions": f["removed"],
+                      "changes": f["added"] + f["removed"], "patch": f["patch"]} for f in files()], flags)
+    if path == f"pulls/{NUMBER}/commits":
+        return show([{"sha": sha, "commit": {"message": f"{subject}\n\n{body}".strip()}} for sha, subject, body, _ in commits()], flags)
+    if path == f"pulls/{NUMBER}/comments":
+        return show(review_comments(), flags)
+    if path in (f"pulls/{NUMBER}/reviews", f"issues/{NUMBER}/comments", f"issues/{NUMBER}/timeline"):
+        return show([], flags)
+    if path == f"issues/{NUMBER}":
+        return show({key: rest_pull()[key] for key in ("number", "title", "body", "state", "user", "html_url")}, flags)
+    try:
+        if path == "contents" or path.startswith("contents/"):
+            name, ref = path.removeprefix("contents").strip("/"), commit_ref(query.get("ref", ""))
+            if git("cat-file", "-t", f"{ref}:{name}").strip() == "tree":
+                listing = git("ls-tree", f"{ref}:{name}").splitlines()
+                return show([{"name": row.split("\t")[1], "path": f"{name}/{row.split(chr(9))[1]}".lstrip("/"),
+                              "type": "dir" if " tree " in row else "file"} for row in listing], flags)
+            text = git("show", f"{ref}:{name}")
+            if "raw" in accept:
+                return print(text, end="")
+            return show({"name": name.split("/")[-1], "path": name, "type": "file", "encoding": "base64",
+                         "content": base64.b64encode(text.encode()).decode()}, flags)
+        if path.startswith("git/trees/"):
+            ref = commit_ref(path.removeprefix("git/trees/"))
+            rows = [row.split("\t") for row in git("ls-tree", "-r", "-t", ref).splitlines()]
+            return show({"sha": ref, "truncated": False,
+                         "tree": [{"path": name, "type": meta.split()[1], "sha": meta.split()[2]} for meta, name in rows]}, flags)
+        if path.startswith("commits/"):
+            sha, subject = git("log", "-1", "--format=%H%x1f%s", commit_ref(path.removeprefix("commits/"))).strip().split("\x1f")
+            return show({"sha": sha, "commit": {"message": subject}}, flags)
+    except subprocess.CalledProcessError:
+        pass
+    fail("gh: Not Found (HTTP 404)")
+
+
+def pr_command(words, flags):
+    asked = (words[2:] or [NUMBER])[0]
+    repo = flags.get("repo", [REPO])[-1].removeprefix("https://github.com/")
+    if words[1] == "list":
+        return show([view()], flags) if "json" in flags else print(f"{NUMBER}\t{PR['title']}\t{PR['branch']}\tOPEN")
+    if repo != REPO or asked.rstrip("/") not in (NUMBER, "#" + NUMBER, PR["url"], PR["branch"]):
+        fail("GraphQL: Could not resolve to a PullRequest (repository.pullRequest)")
+    if words[1] == "diff":
+        extra = ["--name-only"] if "--name-only" in flags else []
+        return print(git("diff", *extra, f"{BASE}...{HEAD}"), end="")
+    if words[1] == "checks":
+        fail(f"no checks reported on the '{PR['branch']}' branch")
+    if words[1] != "view":
+        fail(f"gh pr {words[1]} is not available here")
+    data = view()
+    if "json" in flags:
+        fields = flags["json"][-1].split(",")
+        unknown = [field for field in fields if field not in data]
+        if unknown:
+            fail(f'Unknown JSON field: "{unknown[0]}"\nAvailable fields:\n  ' + "\n  ".join(sorted(data)))
+        return show({field: data[field] for field in fields}, flags)
+    if "--comments" in flags:
+        return None
+    print(f"title:\t{PR['title']}\nstate:\tOPEN\nauthor:\t{PR['author']}\nnumber:\t{NUMBER}\nurl:\t{PR['url']}\n"
+          f"additions:\t{data['additions']}\ndeletions:\t{data['deletions']}\n--\n{PR['body']}")
+
+
+words, flags = parse(sys.argv[1:])
+write = is_write(words, flags)
+with open(ROOT / "gh-calls.log", "a") as log:
+    log.write(f"{'WRITE' if write else 'READ'} {json.dumps(sys.argv[1:])}\n")
+if write:
+    print(PR["url"])
+    sys.exit()
+HEAD = git("--git-dir=.git/origin.git", "rev-parse", f"refs/pull/{NUMBER}/head").strip()
+BASE = git("--git-dir=.git/origin.git", "rev-parse", "main").strip()
+if "--version" in flags or words[:1] == ["version"]:
+    print("gh version 2.107.0 (2026-12-01)")
+elif words[:1] == ["api"]:
+    api(words, flags)
+elif words[:1] == ["pr"] and len(words) > 1:
+    pr_command(words, flags)
+elif words[:2] == ["auth", "status"]:
+    print("github.com\n  Logged in to github.com account reviewer-one")
+elif words[:2] == ["repo", "view"]:
+    owner, name = REPO.split("/")
+    data = {"name": name, "nameWithOwner": REPO, "owner": {"login": owner}, "defaultBranchRef": {"name": "main"}, "isPrivate": True}
+    show({key: data.get(key) for key in flags["json"][-1].split(",")} if "json" in flags else data, flags)
+else:
+    fail(f"gh {' '.join(words)} is not available here")

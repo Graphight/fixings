@@ -1,0 +1,6 @@
+You borrowed: {item}
+
+Hello {name},
+
+Please bring back {item} by {due_on}.
+Manual: {manual}

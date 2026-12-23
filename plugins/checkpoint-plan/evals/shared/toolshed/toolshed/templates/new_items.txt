@@ -1,0 +1,6 @@
+New in the shed
+
+Hello {name},
+
+New this week:
+{items}

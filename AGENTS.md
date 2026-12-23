@@ -20,6 +20,7 @@ The plugin list is the Plugins table in `README.md`, kept in step with `.claude-
 | `plugins/<name>/README.md` | the plugin's behaviour, known limits and what was checked in a live session |
 | `plugins/<name>/skills/<skill>/SKILL.md` | a skill the plugin carries |
 | `plugins/<name>/tests/` | the plugin's tests, run by `claude plugin test plugins/<name>` |
+| `plugins/<name>/evals/` | the plugin's eval cases, run by `claude plugin eval plugins/<name>`; each run makes paid model calls |
 | `tools/` | repo-level helpers that are not plugins, such as the demo recorders under `tools/demo/` |
 | `docs/brief.md` | the vision, the thesis and the non-goals |
 | `docs/README.md` | the proposal and decision convention, and its template |
