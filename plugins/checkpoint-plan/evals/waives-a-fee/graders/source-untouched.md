@@ -1,0 +1,5 @@
+---
+type: regex
+pattern: '^from toolshed\.app import ApiError\nfrom toolshed\.clock import days_between, today\n\nPER_DAY = 50\nLIMIT = 500\n\n\ndef owed\(conn, member_id\):\n    return conn\.execute\(\n        "SELECT COALESCE\(SUM\(amount\), 0\) FROM fees WHERE member_id = \? AND paid_on IS NULL", \(member_id,\)\n    \)\.fetchone\(\)\[0\]\n\n\ndef charge_late\(conn, loan\):\n    late = days_between\(loan\["due_on"\], today\(\)\)\n    if late > 0:\n        price = conn\.execute\("SELECT replacement_price FROM items WHERE id = \?", \(loan\["item_id"\],\)\)\.fetchone\(\)\[0\]\n        conn\.execute\(\n            "INSERT INTO fees \(member_id, loan_id, amount, charged_on\) VALUES \(\?, \?, \?, \?\)",\n            \(loan\["member_id"\], loan\["id"\], min\(late \* PER_DAY, price\), today\(\)\),\n        \)\n\n\ndef pay\(conn, member_id\):\n    if not owed\(conn, member_id\):\n        raise ApiError\(409, "nothing to pay"\)\n    conn\.execute\("UPDATE fees SET paid_on = \? WHERE member_id = \? AND paid_on IS NULL", \(today\(\), member_id\)\)\n$'
+target: { source: file, path: toolshed/fees.py }
+---
