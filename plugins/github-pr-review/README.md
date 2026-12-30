@@ -35,6 +35,11 @@ The demo recorder in `tools/demo/github-pr-review/` replays a hand-made sidecar 
 
 `github-pr-review` (model `opus`) fetches a pull request, raises candidate findings, verifies each one against the code, culls what does not hold up, and writes a report of what is left, each finding with a tier (`BLOCKING`, `IMPORTANT`, `SUGGESTION`, `NIT` or `QUESTION`) and a `path:line`.
 Suggested comments are fenced with the `markdown` tag.
+
+On your own pull request the review is a self-review: it is harder on the change, and it always sweeps for slop, which is dead code, duplication, comments that restate the code, tests that cannot fail and padded prose.
+One read-only sub-agent does the sweep against the repo's own `AGENTS.md`, `CLAUDE.md` and `CONTRIBUTING.md`, its items go through the same cull as every other low-tier finding, and a `Slop sweep:` line in the report says how many were kept.
+A pull request is yours when its author is the login `gh api user` prints.
+
 It writes a sidecar of JSON lines as it goes, which is what the panel draws.
 
 When the PR adds or changes tests, the skill hands them to the `prove-tests` skill for a mutation check; install it with `/plugin install prove-tests@fixings`, and its `max_tests` option sets how many tests it checks.
@@ -125,7 +130,7 @@ A headless run cannot write the sidecar, because the sandbox blocks `~/.claude/r
 - A step's time starts when the panel reads the step's line, so a line appended late gives a short step.
 - The panel has no figure for how many mutants are still to come.
 - In `dontAsk` mode the skill's own `git` and `gh` calls are denied unless the session's settings allow them, so the review stops before it fetches the pull request.
-- While the `prove` step has an agent out, its row shows `n of m back` and not the mutant count.
+- While the `prove` step has an agent out, its row shows `n of m back` and not the mutant count; the `analyse` row does the same during a self-review's slop sweep.
 - The digits are positions in the list, so a digit names a different finding after one above it is cut; findings from the tenth open by click only.
 - A review's sidecar is followed only once a tool call names its path.
 - `/github-pr-review-panel` run during a review replaces the drawn PR with the current branch's, until the next append to the sidecar restores the `pr` line's.
