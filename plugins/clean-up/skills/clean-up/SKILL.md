@@ -1,18 +1,41 @@
 ---
 name: clean-up
-description: Clean up after a merged PR. Proves the PR is merged and nothing would be lost, deletes the clone or worktree this session built it in along with its branches and plan file, fast-forwards the main checkout, saves follow-ups to memory and closes the issues the PR solved. Use when the user says "merged, please clean up" or "it's merged, tidy up", on a bare "please clean up" when this session has a PR, a clone or a worktree, and on /clean-up. Not for tidying code, such as "clean up this code" or "clean up this function".
-argument-hint: "[PR numbers]"
+description: Clean up after a merged PR, or one closed without merging. Proves the PR is merged and nothing would be lost, deletes the clone or worktree this session built it in along with its branches and plan file, fast-forwards the main checkout, saves follow-ups to memory and closes the issues the PR solved. For a dropped PR it shows the commits that would be lost and waits for a yes. Use when the user says "merged, please clean up", "it's merged, tidy up" or "I dropped that PR, clean up", on a bare "please clean up" when this session has a PR, a clone or a worktree, and on /clean-up. Not for tidying code, such as "clean up this code" or "clean up this function".
+argument-hint: "[PR numbers] [--dry-run]"
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check.bash *)
 ---
 
 # Clean Up
 
-Delete only what this conversation shows this session creating, and only after the check script has passed on it.
+Delete only what this conversation shows this session creating, and only after the check script has passed on it or the user has said yes to losing it in Step 6.
 When a check fails or a command is refused, keep that item, say why, and carry on with the next one.
 Never reset, stash, commit, push, move files or switch a branch to make a check pass.
 
 Write every path, branch and commit out in full in each command.
 A shell variable or a relative path hides the target from the permission prompt and breaks guards that read git commands.
+
+`--dry-run` is a flag, never a PR number.
+If the arguments hold any other flag, stop and say so.
+
+## Dry run
+
+With `--dry-run`, or when the user asks only what would go, run every check and change nothing, on disk or on GitHub.
+Follow the steps below, but run only commands that read, plus the two fetches in Steps 2 and 4:
+
+- The fetches stay because the checks are wrong without them.
+  They update remote-tracking branches and tags, and never the working tree, a local branch or GitHub.
+- Skip `ExitWorktree`, `cd` and every command that stops a process, pushes, removes, deletes, merges, closes or comments, and write no memory note.
+- Still run the reading commands that decide those: the check script, `ls-remote`, `gh pr list`, `rev-parse`, `ps`, `--busy`, `rev-list` and `gh issue view`.
+- Do not ask about a dropped PR; a yes to a dry run's list is not a yes to delete.
+
+Then report under three headings instead of those in Step 7:
+
+- **Would delete**: each folder, branch, process and plan file that passed.
+- **Would keep**: each item and why.
+  A dropped PR goes here with what Step 6 would show, saying that it goes only after a yes.
+- **Still open**: PRs, issues and follow-ups, saying which issues would be closed and which follow-ups and notes would be written.
+
+End with whether the main checkout would be fast-forwarded and by how many commits, and say that only the fetches ran.
 
 ## Step 1: Find what this session made
 
@@ -37,7 +60,10 @@ Read each PR:
 gh pr view <PR URL> --json number,state,headRefName,headRefOid,isCrossRepository
 ```
 
-If the state is not `MERGED`, report the PR as still open or closed without merging, and leave its folder and branches alone.
+- `MERGED`: carry on with Step 2.
+- `CLOSED`: the PR was dropped without merging.
+  Leave it until Step 6, which needs the user's yes.
+- Anything else: report the PR as still open, and leave its folder and branches alone.
 
 ## Step 2: Prove nothing would be lost
 
@@ -55,7 +81,7 @@ Do this for each folder that holds a merged PR.
    ```
 
    If the fetch fails, keep the folder.
-4. Run the check with the number of every PR this session built in that folder, open ones included:
+4. Run the check with the number of every PR this session built in that folder, open and dropped ones included:
 
    ```
    bash ${CLAUDE_SKILL_DIR}/scripts/check.bash <folder> <PR number> [<PR number> ...]
@@ -66,6 +92,7 @@ Any other exit means it stays; show the user the `FAIL` lines and what each one 
 
 - `pr`: a PR in this folder is not merged.
   If that is the only failure, a merged PR's own branches may still go, with parts 2 and 4 of Step 3.
+  If every PR it names is `CLOSED`, the folder waits for Step 6.
 - `head`: the folder is not at the PR's last commit.
   It is behind the PR, holds newer commits, or is already back on the default branch.
   Say which, and stop there for this folder.
@@ -108,7 +135,7 @@ Any other exit means it stays; show the user the `FAIL` lines and what each one 
    ```
    rm -rf <folder>
    ```
-4. **Local branch**, in the main checkout after a worktree is removed, or in a clone that stays because of an open PR.
+4. **Local branch**, in the main checkout after a worktree is removed, or in a clone that stays because of an open or dropped PR.
    Never delete the default branch.
 
    ```
@@ -164,7 +191,7 @@ Do this for each merged PR, in this order, because the plan file may be the only
    Where a note still calls the PR open, or names a deleted folder or branch as live, edit that note; do not add a second one.
 3. **Plan files.**
    Other sessions share `~/.claude/plans`, so never use a glob there or guess from a name.
-   Keep the plan if its text is about other work or also covers a PR that is still open, or if its folder stayed because the fetch, the removal or any check other than another PR's `pr` failed.
+   Keep the plan if its text is about other work or also covers a PR that is still open or was dropped, or if its folder stayed because the fetch, the removal or any check other than another PR's `pr` failed.
    Otherwise look at the plan file and at its sidecar, the same path with `.md` replaced by `.run.jsonl`, if there is one:
 
    ```
@@ -190,7 +217,37 @@ Do this for each merged PR, in this order, because the plan file may be the only
 
    Never close an issue that the PR or the conversation only mentions; list it.
 
-## Step 6: Report
+## Step 6: Ask about dropped PRs
+
+Do this for each `CLOSED` PR, once everything else is done.
+
+1. Run parts 3 and 4 of Step 2 on its folder.
+   Keep the folder, without asking, if the fetch failed, if another PR in it is still open, or if a `FAIL` line is `borrowed` or says that the check itself failed.
+2. List the commits that would be lost: the PR's own, then any that never left this machine, naming the last commit of every PR in the folder.
+
+   ```
+   gh pr view <PR URL> --json commits --jq '.commits[] | .oid[0:9] + " " + .messageHeadline'
+   git -C <folder> log --oneline HEAD --branches --not --remotes <headRefOid> [<headRefOid> ...]
+   ```
+
+   `gh` stops at 100 commits; if it prints 100, use `git -C <folder> log --oneline <headRefOid> --not origin/<base branch>` instead.
+   In a worktree leave out `--branches`, because the main checkout keeps those.
+   For an `unpushed` line about a submodule, run the second command in that submodule, without the PR commits.
+   If a list cannot be read, keep the folder.
+3. Show the user, for each dropped PR on its own: the folder, branches and processes that would go, both lists of commits, and every other `FAIL` line with all the items under it.
+   Then ask whether to delete them, and wait.
+   Ask even if the user has already said to clean up a dropped PR, because they had not seen this list.
+   If you end your turn to ask, give the Step 7 report for everything else first.
+   Only the user's own answer, naming or plainly covering that PR, is a yes; a dismissed, empty or automatic answer is not.
+   If nobody can answer, delete nothing, and report the PR under **Kept** with its lists.
+4. After a yes, read the PR and run parts 1 and 2 again.
+   If anything is there that was not shown, or the PR is no longer `CLOSED` at the same `headRefOid`, show it and ask again.
+   Otherwise do parts 1 and 2 of Step 2, then Step 3 with every guard it has.
+   The yes stands in for a passing check, and for `worktree remove --force` when the uncommitted files were in what was shown.
+5. Correct stale notes, as in part 2 of Step 5.
+   Keep the plan file, close no issue, and do not fast-forward the main checkout for a dropped PR.
+
+## Step 7: Report
 
 Three short groups, leaving out an empty one:
 
