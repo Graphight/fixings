@@ -182,5 +182,7 @@ Each grader was seen failing on a deliberately bad review.
 On 30 Dec 2026, on Opus 5.6, `/github-pr-review --handoff` ran headless on two merged fixings pull requests, with `SendMessage` blocked.
 On #25, a self-review, the sweep raised two items and both were kept, and the report said nothing was sent because the session that wrote #25 was no longer running.
 On #22, by another author, there was no sweep and the report said the flag was ignored.
-The first run on the pull request that added the flag, #28, sent nothing: the match then accepted any session in the same checkout and left out sessions named like a review, and both rules were wrong there.
+Those two runs used an earlier match, by name, folder or transcript; on #28, the pull request that added the flag, it matched two sessions and sent nothing.
+With the transcript-only match, a second run on #28 delivered its verdict and three findings to the session that wrote it, while another live session had the same name.
+The rule for telling two same-named sessions apart was added after that run and has not been run.
 There is no eval case for a self-review.

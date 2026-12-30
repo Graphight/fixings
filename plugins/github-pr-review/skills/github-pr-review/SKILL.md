@@ -195,6 +195,7 @@ Spawn one `general-purpose` Agent and give it the repo, the PR number, the base 
 
 > *"Sweep this pull request's diff for slop. Report only: change nothing, run no tests, post nothing, message no other session. Read the whole diff, and read files at the head SHA, never from the working tree. Read the repo's AGENTS.md, CLAUDE.md and CONTRIBUTING.md at the head first, where they exist: their code and writing rules are the standard, and a choice they or the PR body explain is not slop. Look for: dead code, and code only tests call; unused parameters, constants and options; wrappers with one caller that hide nothing; logic or constants that duplicate something already in the repo (grep, and name both places); defensive code for states that cannot occur; comments that restate the code or are now wrong; tests that repeat another test or cannot fail; padded or repeated prose in docs and the PR body; leftover scaffolding. Grep for callers before calling anything dead. Return a list of `{path, line, claim, cost: <what leaving it costs>, fix: <the smallest fix>}`, or an empty list. An empty list is a good result."*
 
+Wait for its list before starting 2.5b, which runs once.
 Drop an item that repeats a finding you already have.
 Write a `finding` line for each of the rest, as a `SUGGESTION` or a `NIT`, so it meets the culler in 2.5b like any other; one that turns out to be a real defect takes the tier it deserves.
 An item with no line in the diff, such as one about the PR body, gets no `finding` line; give it to the culler with the rest, and if it survives, list it under the `Slop sweep` line of the report.
@@ -452,6 +453,7 @@ The owner is the listed session whose own tool calls in that transcript opened t
 Only the transcript decides.
 A name or a folder says which transcript to read first and never rules a session in or out: sessions get renamed, and several can share one checkout.
 A transcript that only mentions the branch or the PR is not the owner's.
+When two listed sessions share the owner's name, tell them apart by the session file's `kind` and `startedAt`, and send to `<name> [<ref>]`; if they still tie, send nothing.
 
 With no owner, or more than one, send nothing: say so, and name the candidates.
 
