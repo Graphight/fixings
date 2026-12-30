@@ -9,7 +9,7 @@ description: >
   The output is a thorough, opinionated structured report with an overall
   verdict plus line-referenced comments formatted for direct pasting into
   GitHub review.
-argument-hint: "[PR URL or number]"
+argument-hint: "[PR URL or number] [--handoff]"
 model: opus
 ---
 
@@ -23,7 +23,8 @@ Fetches a GitHub PR, reads the diff and its context, and produces a structured r
 
 ## Self-review vs. external review
 
-After fetching the PR, check whether the PR author matches the user (compare the GitHub username on the PR against any context you have, or just ask if unclear).
+After fetching the PR, compare its `author.login` (Step 1) with `gh api user --jq .login`: a match is the user's own PR.
+Ask only when `gh` cannot answer.
 
 **If this is someone else's PR:** The goal is actionable, honest signal for the author. 
 Be direct, be fair, don't soften findings.
@@ -39,6 +40,7 @@ The user has context you don't, so they're likely to rationalise things away; ma
 If something is ambiguous but a reviewer *could* read it as a problem, surface it. 
 If a decision will confuse the next person, say so. 
 The user can push back on anything wrong, but can't fix what they don't see.
+A self-review always includes the slop sweep in Step 2.
 
 ---
 
@@ -46,6 +48,9 @@ The user can push back on anything wrong, but can't fix what they don't see.
 
 The PR URL should be in the user's message. 
 If it's missing, ask for it before doing anything else.
+
+`--handoff` in the arguments, or the user asking for it in words, turns on Step 4.
+Without it, send nothing to any other session.
 
 The review writes a sidecar of JSON lines, one per step, finding and verdict, which is what the `/github-pr-review-panel` panel draws.
 A failed append never stops the review.
@@ -85,7 +90,7 @@ EOF
 
 Fetch with `gh` first, using `WebFetch` on the GitHub URLs only if `gh --version` fails. Retrieve:
 
-1. **The PR description and metadata** — `gh pr view {number} --repo {owner}/{repo} --json title,body,baseRefName,headRefName,commits,files`. Read the body in full. This is where the author explains intent, calls out known tradeoffs, links context, and pre-empts objections. Fallback: `https://github.com/{owner}/{repo}/pull/{number}`.
+1. **The PR description and metadata** — `gh pr view {number} --repo {owner}/{repo} --json title,body,author,baseRefName,headRefName,headRefOid,commits,files`. Read the body in full. This is where the author explains intent, calls out known tradeoffs, links context, and pre-empts objections. Fallback: `https://github.com/{owner}/{repo}/pull/{number}`.
 2. **Every comment chain** — read all review comments, inline-thread replies, and issue comments end to end, including resolved threads: `gh api repos/{owner}/{repo}/pulls/{number}/comments`, `gh api repos/{owner}/{repo}/issues/{number}/comments` and `gh pr view {number} --repo {owner}/{repo} --json reviews`. A question you are about to raise may already be answered here; a concern a reviewer already raised may already be agreed or dismissed.
 3. **The PR diff** — see the warning below; get it from a source that carries real line anchors, not the rendered HTML page.
 4. **Individual file contents as needed** — when a change looks odd, fetch the full file to understand the surrounding context: `gh api repos/{owner}/{repo}/contents/{filepath}?ref={branch}` (fallback `https://github.com/{owner}/{repo}/blob/{branch}/{filepath}`).
@@ -181,6 +186,20 @@ Before flagging it as a problem, check whether it's a codebase pattern:
 - Only flag missing docs when: (a) a public API surface changed, (b) a non-obvious behaviour was introduced, or (c) an existing doc comment is now wrong
 - Don't flag missing docs for internal implementation details or when the code is self-explanatory
 
+### Sweep for slop (self-review only)
+
+Slop is what a hurried change leaves behind: it costs the next reader something and buys nothing.
+Skip this on someone else's PR.
+
+Spawn one `general-purpose` Agent and give it the repo, the PR number, the base and head SHAs, and this instruction:
+
+> *"Sweep this pull request's diff for slop. Report only: change nothing, run no tests, post nothing, message no other session. Read the whole diff, and read files at the head SHA, never from the working tree. Read the repo's AGENTS.md, CLAUDE.md and CONTRIBUTING.md at the head first, where they exist: their code and writing rules are the standard, and a choice they or the PR body explain is not slop. Look for: dead code, and code only tests call; unused parameters, constants and options; wrappers with one caller that hide nothing; logic or constants that duplicate something already in the repo (grep, and name both places); defensive code for states that cannot occur; comments that restate the code or are now wrong; tests that repeat another test or cannot fail; padded or repeated prose in docs and the PR body; leftover scaffolding. Grep for callers before calling anything dead. Return a list of `{path, line, claim, cost: <what leaving it costs>, fix: <the smallest fix>}`, or an empty list. An empty list is a good result."*
+
+Wait for its list before starting 2.5b, which runs once.
+Drop an item that repeats a finding you already have.
+Write a `finding` line for each of the rest, as a `SUGGESTION` or a `NIT`, so it meets the culler in 2.5b like any other; one that turns out to be a real defect takes the tier it deserves.
+An item with no line in the diff, such as one about the PR body, gets no `finding` line; give it to the culler with the rest, and if it survives, list it under the `Slop sweep` line of the report.
+
 ### Prove the new tests
 
 If the PR adds or changes test cases and the repo is local, check that those tests can actually fail.
@@ -240,6 +259,8 @@ Give it this instruction:
 
 > *"Each item below is a candidate review comment on a pull request. Your job is to CUT them. Default to `cut: true` unless the code in front of you forces you to keep it. Read the actual lines in the PR's version of the file (`git show <head-sha>:<path>`, not the working tree) before deciding. Cut it if: the author would reasonably call it pedantic; the code is already fine as written; it restates something obvious from the diff; it is a matter of taste with no concrete cost; it asks for a change with no stated benefit; or it is already the established pattern in this file. Keep it only if you can name the concrete cost of leaving the code as it is. A comment that survives must earn a reviewer's name on it. Return an array of `{id, cut: bool, why: <one line>, quote: <exact line text>}`."*
 
+In a self-review, add this to the instruction: *"The author asked for a slop sweep, so dead code, real duplication, and comments that restate the code or are wrong count as a concrete cost. Taste still does not."*
+
 Then apply it:
 - `cut: true` → the finding is gone. Do not rescue it by demoting it a tier; a refuted nit is not a smaller nit, it is noise.
 - `cut: false` → keep it, citing its line number from `gh pr diff` and checking the text there matches the culler's `quote`.
@@ -290,6 +311,14 @@ Use these thresholds:
 2–4 sentences. 
 What does this PR do, does the approach make sense, and what's the headline concern if any. 
 Be direct — this is the first thing the author reads.
+
+In a self-review, follow it with one line, so a clean sweep and a skipped one read differently:
+
+```
+Slop sweep: <N kept of M raised (comments <numbers>) | clean | skipped (<reason>)>
+```
+
+A kept item with no line in the diff goes under it as a bullet: the claim and the smallest fix.
 
 ---
 
@@ -409,6 +438,36 @@ Skip this section if there are no meaningful gaps.
 
 Only include if a public API changed, a non-obvious behaviour was introduced, or an existing doc comment is now wrong. 
 Skip otherwise.
+
+---
+
+## Step 4: Hand the findings to the session that wrote the PR (`--handoff` only)
+
+Run this only when Step 0 turned it on and the PR is the user's own; on someone else's PR, say the flag was ignored.
+Print the report first, so the user has it whatever happens here.
+
+**Find the session.**
+Call `ListAgents`.
+`~/.claude/sessions/*.json` holds each listed session's `name`, `cwd` and `sessionId`, and its transcript is `~/.claude/projects/*/<sessionId>.jsonl`.
+The owner is the listed session whose own tool calls in that transcript opened this PR, or committed or pushed to its head branch.
+Only the transcript decides.
+A name or a folder says which transcript to read first and never rules a session in or out: sessions get renamed, and several can share one checkout.
+A transcript that only mentions the branch or the PR is not the owner's.
+When two listed sessions share the owner's name, tell them apart by the session file's `kind` and `startedAt`, and send to `<name> [<ref>]`; if they still tie, send nothing.
+
+With no owner, or more than one, send nothing: say so, and name the candidates.
+
+**Send one message** with `SendMessage`:
+- The first line stands alone: `Review of PR #<number> at <short head SHA>: <verdict>, <n> findings`.
+- Then say that the user asked for this review to be handed over, that nothing was posted to GitHub or changed in its checkout, and that each finding is to be checked against the code before acting on it.
+- Then the findings under the report's numbers, each with its tier, `path:line`, the claim, why it matters and the smallest fix, and the `Slop sweep` and `Test coverage` lines.
+- Mark any finding that needs the user's decision, and leave it to them.
+  Do not tell the session to commit, push or merge: its own user decides that.
+
+With no findings, still send the first line and the two coverage lines.
+
+End by telling the user which session it went to and how it was matched.
+A successful send means delivered, not read; if a notice says the message was held or refused, pass that on.
 
 ---
 

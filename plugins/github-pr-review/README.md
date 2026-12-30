@@ -35,6 +35,17 @@ The demo recorder in `tools/demo/github-pr-review/` replays a hand-made sidecar 
 
 `github-pr-review` (model `opus`) fetches a pull request, raises candidate findings, verifies each one against the code, culls what does not hold up, and writes a report of what is left, each finding with a tier (`BLOCKING`, `IMPORTANT`, `SUGGESTION`, `NIT` or `QUESTION`) and a `path:line`.
 Suggested comments are fenced with the `markdown` tag.
+
+On your own pull request the review is a self-review: it is harder on the change, and it always sweeps for slop, which is dead code, duplication, comments that restate the code, tests that cannot fail and padded prose.
+One read-only sub-agent does the sweep against the repo's own `AGENTS.md`, `CLAUDE.md` and `CONTRIBUTING.md`, its items go through the same cull as every other low-tier finding, and a `Slop sweep:` line in the report says how many were kept.
+A pull request is yours when its author is the login `gh api user` prints.
+
+`/github-pr-review --handoff <url>` also sends the verdict and the numbered findings to the live Claude Code session that wrote the pull request.
+It is off unless you ask for it, and works only on your own pull request.
+The session is matched by its transcript, which has to show it opening the pull request or committing to the head branch; its name and folder prove nothing.
+When none matches, or more than one does, nothing is sent and the report names the candidates.
+It posts nothing to GitHub.
+
 It writes a sidecar of JSON lines as it goes, which is what the panel draws.
 
 When the PR adds or changes tests, the skill hands them to the `prove-tests` skill for a mutation check; install it with `/plugin install prove-tests@fixings`, and its `max_tests` option sets how many tests it checks.
@@ -132,6 +143,8 @@ A headless run cannot write the sidecar, because the sandbox blocks `~/.claude/r
 - A PR's checks are polled only while the panel keeps drawing, and a new PR with no checks reported is polled for four periods.
 - The spine is drawn from the skill's `step` lines, so a review whose skill run writes none shows no progress; without `jq` on the PATH every append but `init` fails, and the review keeps going with the panel at six pending steps.
 - Two runs on the same PR can disagree: on fixings #6 one run kept four findings (`COMMENT`, filed as #7) and the other kept one (`APPROVED`) without raising a bug the first had found, so one `APPROVED` does not rule out bugs.
+- `--handoff` reads `~/.claude/sessions` and the session transcripts to find the owner; Claude Code does not document either format, so a release can break the match, and then nothing is sent.
+- A session in another permission mode holds the handed-over message until its user approves it.
 - Agents are counted only from spawns with no `parentAgentId` made while a step is running.
 - A typed `/github-pr-review` that another plugin's `prompt.submit` hook drops still opens the panel and clears the drawn review, because the review starts before the prompt is passed on.
 - VS Code is not a target for the panel.
@@ -165,3 +178,11 @@ What the skill added was the report's format, reading the comment thread (3 of 3
 It cost $0.92 and 82 seconds a run against $0.26 and 42 seconds on the bug case, and $0.31 and 28 seconds against $0.19 and 22 seconds on the clean one.
 The bug counts come from reading the reviews and from re-judging them with Sonnet, after the Haiku judge failed four correct reviews.
 Each grader was seen failing on a deliberately bad review.
+
+On 30 Dec 2026, on Opus 5.6, `/github-pr-review --handoff` ran headless on two merged fixings pull requests, with `SendMessage` blocked.
+On #25, a self-review, the sweep raised two items and both were kept, and the report said nothing was sent because the session that wrote #25 was no longer running.
+On #22, by another author, there was no sweep and the report said the flag was ignored.
+Those two runs used an earlier match, by name, folder or transcript; on #28, the pull request that added the flag, it matched two sessions and sent nothing.
+With the transcript-only match, a second run on #28 delivered its verdict and three findings to the session that wrote it, while another live session had the same name.
+The rule for telling two same-named sessions apart was added after that run and has not been run.
+There is no eval case for a self-review.
