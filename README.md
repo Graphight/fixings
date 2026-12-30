@@ -22,6 +22,7 @@ Then install any plugin from it:
 | --- | --- | --- |
 | [checkout-guard](plugins/checkout-guard/README.md) | mod | stops two sessions in one checkout from moving each other's branch |
 | [checkpoint-plan](plugins/checkpoint-plan/README.md) | skills + mod | stages work into a checkpointed plan, runs it stage by stage or unattended, and draws progress in the `/plan-timeline` side pane |
+| [clean-up](plugins/clean-up/README.md) | skill | proves a PR is merged and nothing would be lost, then deletes the clone or worktree it was built in and ties up the loose ends |
 | [copy-visible](plugins/copy-visible/README.md) | mod | makes the `skins` plugin's Copy buttons easy to see: a blue frame with Copy on the first line |
 | [evidence-band](plugins/evidence-band/README.md) | mod | shows the last test or build command and whether it passed, in a band above the prompt |
 | [explainer-page](plugins/explainer-page/README.md) | skill + mod | builds an interactive HTML explainer page in a fixed house style, and draws its pre-publish checks in the `/explainer-page-checks` side pane |
