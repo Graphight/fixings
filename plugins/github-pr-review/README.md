@@ -178,3 +178,8 @@ What the skill added was the report's format, reading the comment thread (3 of 3
 It cost $0.92 and 82 seconds a run against $0.26 and 42 seconds on the bug case, and $0.31 and 28 seconds against $0.19 and 22 seconds on the clean one.
 The bug counts come from reading the reviews and from re-judging them with Sonnet, after the Haiku judge failed four correct reviews.
 Each grader was seen failing on a deliberately bad review.
+
+On 30 Dec 2026, on Opus 5.6, `/github-pr-review --handoff` ran headless on two merged fixings pull requests, with `SendMessage` blocked.
+On #25, a self-review, the sweep raised two items and both were kept, and the report said nothing was sent because the session that wrote #25 was no longer running.
+On #22, by another author, there was no sweep and the report said the flag was ignored.
+Not run: an eval case for a self-review.
