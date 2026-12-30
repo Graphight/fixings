@@ -40,6 +40,12 @@ On your own pull request the review is a self-review: it is harder on the change
 One read-only sub-agent does the sweep against the repo's own `AGENTS.md`, `CLAUDE.md` and `CONTRIBUTING.md`, its items go through the same cull as every other low-tier finding, and a `Slop sweep:` line in the report says how many were kept.
 A pull request is yours when its author is the login `gh api user` prints.
 
+`/github-pr-review --handoff <url>` also sends the verdict and the numbered findings to the live Claude Code session that wrote the pull request.
+It is off unless you ask for it, and works only on your own pull request.
+The session is matched by the head branch: its name, the branch its folder is on, or its transcript.
+When none matches, or more than one does, nothing is sent and the report names the candidates.
+It posts nothing to GitHub.
+
 It writes a sidecar of JSON lines as it goes, which is what the panel draws.
 
 When the PR adds or changes tests, the skill hands them to the `prove-tests` skill for a mutation check; install it with `/plugin install prove-tests@fixings`, and its `max_tests` option sets how many tests it checks.
@@ -137,6 +143,8 @@ A headless run cannot write the sidecar, because the sandbox blocks `~/.claude/r
 - A PR's checks are polled only while the panel keeps drawing, and a new PR with no checks reported is polled for four periods.
 - The spine is drawn from the skill's `step` lines, so a review whose skill run writes none shows no progress; without `jq` on the PATH every append but `init` fails, and the review keeps going with the panel at six pending steps.
 - Two runs on the same PR can disagree: on fixings #6 one run kept four findings (`COMMENT`, filed as #7) and the other kept one (`APPROVED`) without raising a bug the first had found, so one `APPROVED` does not rule out bugs.
+- `--handoff` reads `~/.claude/sessions` and the session transcripts to find the owner; Claude Code does not document either format, so a release can break the match, and then nothing is sent.
+- A session in another permission mode holds the handed-over message until its user approves it.
 - Agents are counted only from spawns with no `parentAgentId` made while a step is running.
 - A typed `/github-pr-review` that another plugin's `prompt.submit` hook drops still opens the panel and clears the drawn review, because the review starts before the prompt is passed on.
 - VS Code is not a target for the panel.

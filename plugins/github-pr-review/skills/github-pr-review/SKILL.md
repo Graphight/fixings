@@ -9,7 +9,7 @@ description: >
   The output is a thorough, opinionated structured report with an overall
   verdict plus line-referenced comments formatted for direct pasting into
   GitHub review.
-argument-hint: "[PR URL or number]"
+argument-hint: "[PR URL or number] [--handoff]"
 model: opus
 ---
 
@@ -48,6 +48,9 @@ A self-review always includes the slop sweep in Step 2.
 
 The PR URL should be in the user's message. 
 If it's missing, ask for it before doing anything else.
+
+`--handoff` in the arguments, or the user asking for it in words, turns on Step 4.
+Without it, send nothing to any other session.
 
 The review writes a sidecar of JSON lines, one per step, finding and verdict, which is what the `/github-pr-review-panel` panel draws.
 A failed append never stops the review.
@@ -432,6 +435,36 @@ Skip this section if there are no meaningful gaps.
 
 Only include if a public API changed, a non-obvious behaviour was introduced, or an existing doc comment is now wrong. 
 Skip otherwise.
+
+---
+
+## Step 4: Hand the findings to the session that wrote the PR (`--handoff` only)
+
+Run this only when Step 0 turned it on and the PR is the user's own; on someone else's PR, say the flag was ignored.
+Print the report first, so the user has it whatever happens here.
+
+**Find the session.**
+Call `ListAgents`.
+It lists names only, and a name is a clue, not proof: a session called `Review PR #12` reviewed the PR and did not write it, so leave review sessions out.
+`~/.claude/sessions/*.json` holds each live session's `name`, `cwd` and `sessionId`.
+The owner is a listed session for which one of these holds:
+- its name is the PR's head branch;
+- its `cwd` is a checkout of this repo on the head branch (`git -C <cwd> branch --show-current`);
+- its transcript, `~/.claude/projects/*/<sessionId>.jsonl`, shows it committing to the head branch or opening this PR.
+
+With no owner, or more than one, send nothing: say so, and name the candidates.
+
+**Send one message** with `SendMessage`:
+- The first line stands alone: `Review of PR #<number> at <short head SHA>: <verdict>, <n> findings`.
+- Then say that the user asked for this review to be handed over, that nothing was posted to GitHub or changed in its checkout, and that each finding is to be checked against the code before acting on it.
+- Then the findings under the report's numbers, each with its tier, `path:line`, the claim, why it matters and the smallest fix, and the `Slop sweep` and `Test coverage` lines.
+- Mark any finding that needs the user's decision, and leave it to them.
+  Do not tell the session to commit, push or merge: its own user decides that.
+
+With no findings, still send the first line and the two coverage lines.
+
+End by telling the user which session it went to and how it was matched.
+A successful send means delivered, not read; if a notice says the message was held or refused, pass that on.
 
 ---
 
