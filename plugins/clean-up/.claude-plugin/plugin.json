@@ -1,0 +1,8 @@
+{
+  "name": "clean-up",
+  "version": "0.1.0",
+  "description": "Proves a PR is merged and nothing would be lost, then removes the clone or worktree it was built in",
+  "author": {
+    "name": "Tom Marsh"
+  }
+}
