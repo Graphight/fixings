@@ -15,7 +15,11 @@ git config --global protocol.file.allow always
 mkdir "$tmp/bin"
 cat > "$tmp/bin/gh" <<'EOF'
 #!/usr/bin/env bash
-[ "$1 $2 $3 $4 $5 $6" = "pr view 7 --json state,headRefOid --jq" ] || { echo "stub gh: unexpected $*" >&2; exit 1; }
+case "$1 $2 $3 $4 $5 $6" in
+  "pr view 7 --json state,headRefOid --jq") ;;
+  "pr view 8 --json state,headRefOid --jq") PR_STATE=$PR8_STATE PR_HEAD=$PR8_HEAD ;;
+  *) echo "stub gh: unexpected $*" >&2; exit 1 ;;
+esac
 [ -n "$PR_STATE" ] || { echo "stub gh: no such PR" >&2; exit 1; }
 jq -nr --arg state "$PR_STATE" --arg oid "$PR_HEAD" '{state:$state,headRefOid:$oid} | '"$7"
 EOF
@@ -120,6 +124,18 @@ expect "an unpushed commit on another branch" 1 "unpushed" "other: 1"
 git -C "$clone" push -q origin other
 expect "the same commit once pushed" 0 "" "every check passed"
 
+# Two PRs from one clone, the first one's branch already pruned; HEAD is on the second.
+new_clone both
+git -C "$clone" checkout -qb second main && commit "$clone" later
+export PR8_STATE=MERGED PR8_HEAD=$(git -C "$clone" rev-parse HEAD)
+expect "two merged PRs in one clone" 0 "" "#8 is MERGED" "$clone" 7 8
+expect "a second PR that was not given" 1 "head unpushed" "second: 1"
+PR8_STATE=OPEN expect "a clone that also holds an open PR" 1 "pr" "#8 is OPEN" "$clone" 7 8
+PR8_STATE= expect "a second PR gh cannot read" 1 "pr head unpushed" "could not read PR #8" "$clone" 7 8
+expect "a second argument that is not a PR number" 2 "" "not a PR number" "$clone" 7 x
+git -C "$clone" checkout -q feat && commit "$clone" extra && git -C "$clone" checkout -q second
+expect "a commit made after the first PR merged" 1 "unpushed" "feat: 1" "$clone" 7 8
+
 new_clone detached
 git -C "$clone" checkout -q --detach && commit "$clone" extra
 expect "an unpushed commit on a detached HEAD" 1 "head unpushed" "HEAD: 1"
@@ -159,6 +175,38 @@ PR_HEAD=$(git -C "$clone" rev-parse HEAD)
 expect "a clean submodule" 0 "" "stash in lib: none"
 echo more >> "$clone/lib/code" && git -C "$clone/lib" stash -q
 expect "a stash in a worktree's submodule" 1 "stash" "stash in lib"
+
+new_worktree busy
+export CLAUDE_CONFIG_DIR=$tmp/config CLAUDE_CODE_SESSION_ID=self
+sessions=$CLAUDE_CONFIG_DIR/sessions
+expect "no session records" 1 "busy" "cannot be trusted" --busy "$main"
+mkdir -p "$sessions" "$main/sub"
+# session <name> <pid> <cwd> <status>
+session() { jq -n --arg id "$1" --argjson pid "$2" --arg cwd "$3" --arg status "$4" '{$pid,sessionId:$id,$cwd,$status}' > "$sessions/$1.json"; }
+session self $$ "$main" busy
+expect "only this session" 0 "" "no other session" --busy "$main"
+session other $$ "$main" idle
+expect "an idle session" 0 "" "no other session" --busy "$main"
+for status in busy waiting napping ''; do
+  session other $$ "$main/sub" "$status"
+  expect "a session with status '$status'" 1 "busy" "session other" --busy "$main"
+done
+session other $$ "$main/gone" busy
+expect "a busy session in a folder since deleted" 1 "busy" "session other" --busy "$main"
+session other $$ "$clone" busy
+expect "a busy session in another worktree" 0 "" "no other session" --busy "$main"
+sleep 0 & dead=$!
+wait "$dead"
+session other "$dead" "$main" busy
+expect "a busy session whose process is gone" 0 "" "no other session" --busy "$main"
+echo '{' > "$sessions/other.json"
+expect "a record that is not JSON" 1 "busy" "cannot read" --busy "$main"
+echo '{}' > "$sessions/other.json"
+expect "a record with no fields" 1 "busy" "session unknown" --busy "$main"
+rm "$sessions/other.json"
+echo secret > "$sessions/1.key" && chmod 000 "$sessions/1.key"
+expect "a key file beside the records" 0 "" "no other session" --busy "$main"
+expect "two folders" 2 "" "takes one folder" --busy "$main" "$clone"
 
 [ "$failures" = 0 ] || { echo "$failures failed"; exit 1; }
 echo "all passed"

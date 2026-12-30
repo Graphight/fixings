@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# usage: check.bash <clone or linked worktree> <PR number>
+# usage: check.bash <clone or linked worktree> <PR number>...
+#        check.bash --busy <main checkout>
 # Read-only. Exits 0 when every check passed, 1 when one failed, 2 when the checks could not run.
 set -u
 unset CDPATH $(git rev-parse --local-env-vars)
@@ -14,12 +15,58 @@ report() {
   [ "$1" != FAIL ] || failed=1
 }
 
-[ $# -eq 2 ] || die "usage: check.bash <clone or linked worktree> <PR number>"
-case $2 in ''|*[!0-9]*) die "'$2' is not a PR number" ;; esac
-pr=$2
+[ $# -ge 2 ] || die "usage: check.bash <clone or linked worktree> <PR number>... | --busy <main checkout>"
+busy_only=
+if [ "$1" = --busy ]; then
+  [ $# -eq 2 ] || die "--busy takes one folder"
+  busy_only=yes
+  shift
+fi
+for pr in "${@:2}"; do
+  case $pr in ''|*[!0-9]*) die "'$pr' is not a PR number" ;; esac
+done
 [ -d "$1" ] || die "no folder at '$1'"
 dir=$(git -C "$1" rev-parse --show-toplevel) || die "'$1' is not a readable git checkout"
 [ "$dir" -ef "$1" ] || die "'$1' is inside the checkout $dir, not the top of one"
+
+# Session records are undocumented, so anything unexpected in them counts as busy.
+check_busy() {
+  local sessions=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions record fields pid id cwd status top self='' busy=''
+  for record in "$sessions"/*.json; do
+    if ! fields=$(jq -er '[.pid, .sessionId, .cwd, .status][] | . // "unknown"' "$record" 2>/dev/null); then
+      [ ! -e "$record" ] || busy=$busy"cannot read $record"$'\n'
+      continue
+    fi
+    { read -r pid; read -r id; read -r cwd; read -r status; } <<< "$fields"
+    [ "$id" != "${CLAUDE_CODE_SESSION_ID:-none}" ] || { self=yes; continue; }
+    [ "$status" != idle ] || continue
+    case $pid in
+      ''|*[!0-9]*) ;;
+      *) case $(LC_ALL=C; kill -0 "$pid" 2>&1) in *'No such process'*) continue ;; esac ;;
+    esac
+    case $cwd in
+      /*)
+        if top=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null); then
+          [ "$top" -ef "$dir" ] || continue
+        else
+          case $cwd/ in "$dir"/*) ;; *) continue ;; esac
+        fi ;;
+    esac
+    busy=$busy"session $id is ${status:-unknown} in $cwd"$'\n'
+  done
+  if [ -n "$busy" ]; then
+    report FAIL "busy: another session may be working in $dir" "${busy%?}"
+  elif [ -z "$self" ]; then
+    report FAIL "busy: this session is not listed in $sessions, so the list cannot be trusted"
+  else
+    report pass "busy: no other session is working in $dir"
+  fi
+}
+
+if [ -n "$busy_only" ]; then
+  check_busy
+  exit "$failed"
+fi
 
 git_dir=$(git -C "$dir" rev-parse --absolute-git-dir) || die "cannot read $dir"
 common_dir=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir) || die "cannot read $dir"
@@ -27,14 +74,14 @@ submodules=$(git -C "$dir" submodule foreach --quiet --recursive 'pwd -P') || di
 kind=clone
 [ "$git_dir" -ef "$common_dir" ] || kind=worktree
 
+pr_heads=
 check_pr() {
-  local answer state
-  pr_head=
+  local pr=$1 answer state pr_head
   answer=$(cd "$dir" && gh pr view "$pr" --json state,headRefOid --jq '.state + " " + .headRefOid') ||
     { report FAIL "pr: gh could not read PR #$pr"; return; }
   state=${answer%% *}
   pr_head=${answer#* }
-  case $pr_head in ''|*[!0-9a-f]*) pr_head= ;; esac
+  case $pr_head in ''|*[!0-9a-f]*) ;; *) pr_heads="${pr_heads:+$pr_heads }$pr_head" ;; esac
   if [ "$state" = MERGED ]; then
     report pass "pr: #$pr is MERGED"
   else
@@ -45,11 +92,10 @@ check_pr() {
 check_head() {
   local head
   head=$(git -C "$dir" rev-parse --verify --quiet HEAD)
-  if [ -n "$pr_head" ] && [ "$head" = "$pr_head" ]; then
-    report pass "head: HEAD is the PR's last commit, $head"
-  else
-    report FAIL "head: HEAD is ${head:-unknown}, the PR's last commit is ${pr_head:-unknown}"
-  fi
+  case " $pr_heads " in
+    *" ${head:-unknown} "*) report pass "head: HEAD is the PR's last commit, $head" ;;
+    *) report FAIL "head: HEAD is ${head:-unknown}, the PR's last commit is ${pr_heads:-unknown}" ;;
+  esac
 }
 
 check_files() {
@@ -167,13 +213,13 @@ check_borrowed() {
 }
 
 echo "checking $kind $dir"
-check_pr
+for pr in "${@:2}"; do check_pr "$pr"; done
 check_head
 check_files "$dir" ''
 if [ "$kind" = worktree ]; then
-  check_history "$dir" '' yes "$pr_head"
+  check_history "$dir" '' yes "$pr_heads"
 else
-  check_history "$dir" '' no "$pr_head"
+  check_history "$dir" '' no "$pr_heads"
 fi
 check_borrowed
 # A submodule's stashes and branches go with the folder, even in a worktree.
