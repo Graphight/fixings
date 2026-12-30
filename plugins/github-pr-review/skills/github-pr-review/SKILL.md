@@ -189,7 +189,7 @@ Before flagging it as a problem, check whether it's a codebase pattern:
 ### Sweep for slop (self-review only)
 
 Slop is what a hurried change leaves behind: it costs the next reader something and buys nothing.
-Skip this on someone else's PR, and when the change is trivial.
+Skip this on someone else's PR.
 
 Spawn one `general-purpose` Agent and give it the repo, the PR number, the base and head SHAs, and this instruction:
 
@@ -197,7 +197,7 @@ Spawn one `general-purpose` Agent and give it the repo, the PR number, the base 
 
 Drop an item that repeats a finding you already have.
 Write a `finding` line for each of the rest, as a `SUGGESTION` or a `NIT`, so it meets the culler in 2.5b like any other; one that turns out to be a real defect takes the tier it deserves.
-An item with no line in the diff, such as one about the PR body, is reported in the `Slop sweep` line of the report instead.
+An item with no line in the diff, such as one about the PR body, gets no `finding` line; give it to the culler with the rest, and if it survives, list it under the `Slop sweep` line of the report.
 
 ### Prove the new tests
 
@@ -316,6 +316,8 @@ In a self-review, follow it with one line, so a clean sweep and a skipped one re
 ```
 Slop sweep: <N kept of M raised (comments <numbers>) | clean | skipped (<reason>)>
 ```
+
+A kept item with no line in the diff goes under it as a bullet: the claim and the smallest fix.
 
 ---
 
@@ -445,12 +447,11 @@ Print the report first, so the user has it whatever happens here.
 
 **Find the session.**
 Call `ListAgents`.
-It lists names only, and a name is a clue, not proof: a session called `Review PR #12` reviewed the PR and did not write it, so leave review sessions out.
-`~/.claude/sessions/*.json` holds each live session's `name`, `cwd` and `sessionId`.
-The owner is a listed session for which one of these holds:
-- its name is the PR's head branch;
-- its `cwd` is a checkout of this repo on the head branch (`git -C <cwd> branch --show-current`);
-- its transcript, `~/.claude/projects/*/<sessionId>.jsonl`, shows it committing to the head branch or opening this PR.
+`~/.claude/sessions/*.json` holds each listed session's `name`, `cwd` and `sessionId`, and its transcript is `~/.claude/projects/*/<sessionId>.jsonl`.
+The owner is the listed session whose own tool calls in that transcript opened this PR, or committed or pushed to its head branch.
+Only the transcript decides.
+A name or a folder says which transcript to read first and never rules a session in or out: sessions get renamed, and several can share one checkout.
+A transcript that only mentions the branch or the PR is not the owner's.
 
 With no owner, or more than one, send nothing: say so, and name the candidates.
 

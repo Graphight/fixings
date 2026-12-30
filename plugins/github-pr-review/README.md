@@ -42,7 +42,7 @@ A pull request is yours when its author is the login `gh api user` prints.
 
 `/github-pr-review --handoff <url>` also sends the verdict and the numbered findings to the live Claude Code session that wrote the pull request.
 It is off unless you ask for it, and works only on your own pull request.
-The session is matched by the head branch: its name, the branch its folder is on, or its transcript.
+The session is matched by its transcript, which has to show it opening the pull request or committing to the head branch; its name and folder prove nothing.
 When none matches, or more than one does, nothing is sent and the report names the candidates.
 It posts nothing to GitHub.
 
@@ -136,7 +136,7 @@ A headless run cannot write the sidecar, because the sandbox blocks `~/.claude/r
 - A step's time starts when the panel reads the step's line, so a line appended late gives a short step.
 - The panel has no figure for how many mutants are still to come.
 - In `dontAsk` mode the skill's own `git` and `gh` calls are denied unless the session's settings allow them, so the review stops before it fetches the pull request.
-- While the `prove` step has an agent out, its row shows `n of m back` and not the mutant count; the `analyse` row does the same during a self-review's slop sweep.
+- While the `prove` step has an agent out, its row shows `n of m back` and not the mutant count.
 - The digits are positions in the list, so a digit names a different finding after one above it is cut; findings from the tenth open by click only.
 - A review's sidecar is followed only once a tool call names its path.
 - `/github-pr-review-panel` run during a review replaces the drawn PR with the current branch's, until the next append to the sidecar restores the `pr` line's.
@@ -182,4 +182,5 @@ Each grader was seen failing on a deliberately bad review.
 On 30 Dec 2026, on Opus 5.6, `/github-pr-review --handoff` ran headless on two merged fixings pull requests, with `SendMessage` blocked.
 On #25, a self-review, the sweep raised two items and both were kept, and the report said nothing was sent because the session that wrote #25 was no longer running.
 On #22, by another author, there was no sweep and the report said the flag was ignored.
-Not run: an eval case for a self-review.
+The first run on the pull request that added the flag, #28, sent nothing: the match then accepted any session in the same checkout and left out sessions named like a review, and both rules were wrong there.
+There is no eval case for a self-review.
