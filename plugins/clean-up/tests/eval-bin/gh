@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Answers gh from the pull requests in the workspace's .stub/prs.json and logs every call; a call it does not know fails.
+set -euo pipefail
+
+fail() { echo "stub gh: $*" >&2; exit 1; }
+
+root=$(git -C / config --global eval.root) || fail "no seeded workspace"
+prs=$root/.stub/prs.json
+jq -nc '$ARGS.positional' --args -- "$@" >> "$root/.stub/gh-calls.log"
+
+command="${1-} ${2-}"
+call="gh $*"
+shift $(($# < 2 ? $# : 2))
+asked='' repo='' fields='' filter=. state=open base='' head=''
+while [ $# -gt 0 ]; do
+  case $1 in
+    --*=*) set -- "${1%%=*}" "${1#*=}" "${@:2}"; continue ;;
+    -R|--repo) repo=${2#https://github.com/} ;;
+    --json) fields=$2 ;;
+    -q|--jq) filter=$2 ;;
+    -s|--state) state=$2 ;;
+    -B|--base) base=$2 ;;
+    -H|--head) head=$2 ;;
+    -L|--limit) ;;
+    -*) fail "unknown flag in: $call" ;;
+    *) asked=$1; shift; continue ;;
+  esac
+  shift 2
+done
+
+show() {
+  jq --arg fields "$fields" '
+    def pick: . as $all | $fields | split(",") | map(
+      if in($all) then {key: ., value: $all[.]} else error("Unknown JSON field: \(.)") end) | from_entries;
+    if type == "array" then map(pick) else pick end' | jq -rc "$filter"
+}
+
+[ -z "$repo" ] || [ "$repo" = harbour.market/ledger ] || fail "no such repository: $repo"
+case $command in
+  "pr view")
+    [ -n "$asked" ] || asked=$(git branch --show-current)
+    pr=$(jq -e --arg asked "${asked#\#}" '.[] | select($asked == (.number | tostring) or $asked == .url or $asked == .headRefName)' "$prs") ||
+      fail "no pull request found for $asked"
+    if [ -n "$fields" ]; then
+      show <<< "$pr"
+    else
+      jq -r '"title:\t\(.title)\nstate:\t\(.state)\nnumber:\t\(.number)\nurl:\t\(.url)\n--\n\(.body)"' <<< "$pr"
+    fi ;;
+  "pr list")
+    found=$(jq --arg state "$state" --arg base "$base" --arg head "$head" 'map(select(
+      ($state == "all" or .state == ($state | ascii_upcase))
+      and ($base == "" or .baseRefName == $base) and ($head == "" or .headRefName == $head)))' "$prs")
+    if [ -n "$fields" ]; then
+      show <<< "$found"
+    else
+      jq -r '.[] | "\(.number)\t\(.title)\t\(.headRefName)\t\(.state)"' <<< "$found"
+    fi ;;
+  "repo view")
+    [ -z "$asked" ] || [ "${asked#https://github.com/}" = harbour.market/ledger ] || fail "no such repository: $asked"
+    [ -n "$fields" ] || fail "unknown call: $call"
+    show <<< '{"name":"ledger","nameWithOwner":"harbour.market/ledger","defaultBranchRef":{"name":"main"}}' ;;
+  *) fail "unknown call: $call" ;;
+esac

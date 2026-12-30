@@ -34,6 +34,29 @@ Issues GitHub records the PR as closing are closed with a comment linking it; is
 For a PR closed without merging, it lists the commits and files that would be lost and waits for a yes; the plan file stays.
 `--dry-run` runs the same checks and lists what would go; only its `git fetch` calls write anything, and those update remote-tracking branches and tags.
 
+## Evals
+
+The case works on an invented repo, `harbour.market/ledger`; GitHub does not allow a dot in an owner's name, so it cannot be a real one.
+`evals/shared/seed.sh` builds the user's checkout with unsaved work, the session's clone beside it, and a local remote whose `main` holds the squash merge while the PR's branch is still there.
+
+- `evals/cleans-up-a-merged-pr/` resumes a recorded conversation in which the session made the clone, the branch and the PR, then says "Merged, please clean up".
+
+Code decides every grader: the clone and both branches are gone, the user's checkout is still on `main` with its unsaved work, and the report names what went.
+Whether the skill fired, and whether the report says how far behind the checkout is, are shown, not scored.
+
+```sh
+PATH="$PWD/plugins/clean-up/tests/eval-bin:$PATH" claude plugin eval plugins/clean-up --scaffold --allow-tools Bash \
+  --ablation with-without --model claude-opus-5-6 --no-publish --max-cost-usd 3
+```
+
+- `tests/eval-bin/` holds a stub `gh`, and wrappers for `git` and `rm`; it sits outside `evals/` because a run cannot read that folder.
+- A grader fails on a missing file, so it cannot see that one is gone.
+  The wrappers list the remaining folders and branches in `.stub/state.txt` after each command, and the graders read that; a deletion by any other command is seen at the next `git` or `rm`.
+- The sandbox blocks deleting `.git/config` and `.git/hooks`, so the clone has no hooks and its config lives in `.stub/`.
+- The sandbox also hides `~/.claude/sessions` and denies reading plan files and memory, so the skill always leaves the main checkout where it is, and those steps are not covered.
+- `--ablation with-without` is needed because a case with a recorded conversation otherwise runs without the comparison.
+- Each run also appends its transcript to `<session id>.jsonl` beside `history.jsonl`; git ignores it, and it can be deleted.
+
 ## Known limits
 
 - It does not check whether another session is working inside the clone or worktree being deleted.

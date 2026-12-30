@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Lists the workspace's folders and branches in .stub/state.txt, because a grader fails on a missing file instead of seeing it is gone.
+# Outside a seeded workspace it does nothing.
+git=/opt/homebrew/bin/git
+[ -x "$git" ] || git=/usr/bin/git
+root=$("$git" -C / config --global eval.root 2>/dev/null) || exit 0
+cd "$root" || exit 0
+state=.stub/state.txt
+{
+  for folder in */; do
+    folder=${folder%/}
+    echo "folder $folder"
+    [ ! -e "$folder/.git" ] || "$git" -C "$folder" for-each-ref --format="branch $folder %(refname:short)" refs/heads
+  done
+  "$git" --git-dir=.stub/github/harbour.market/ledger.git for-each-ref --format='remote %(refname:short)' refs/heads
+  "$git" -C ledger log -1 --format="ledger is on $("$git" -C ledger symbolic-ref --short HEAD) at %s"
+} > "$state.$$" 2>/dev/null
+mv "$state.$$" "$state"
