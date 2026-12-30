@@ -1,6 +1,6 @@
 ---
 name: clean-up
-description: Clean up after a merged PR. Proves the PR is merged and nothing would be lost, deletes the clone or worktree this session built it in along with its branches, and fast-forwards the main checkout. Use when the user says "merged, please clean up" or "it's merged, tidy up", on a bare "please clean up" when this session has a PR, a clone or a worktree, and on /clean-up. Not for tidying code, such as "clean up this code" or "clean up this function".
+description: Clean up after a merged PR. Proves the PR is merged and nothing would be lost, deletes the clone or worktree this session built it in along with its branches and plan file, fast-forwards the main checkout, saves follow-ups to memory and closes the issues the PR solved. Use when the user says "merged, please clean up" or "it's merged, tidy up", on a bare "please clean up" when this session has a PR, a clone or a worktree, and on /clean-up. Not for tidying code, such as "clean up this code" or "clean up this function".
 argument-hint: "[PR numbers]"
 allowed-tools: Bash(bash ${CLAUDE_SKILL_DIR}/scripts/check.bash *)
 ---
@@ -142,4 +142,60 @@ Do this once, if any PR was merged.
    git -C <main checkout> merge --ff-only origin/<default branch>
    ```
 
-Then say in a few lines what was deleted, what was kept and why.
+If the checkout was not moved, count how far behind its default branch is, for the report; fetching does not touch the working tree:
+
+```
+git -C <main checkout> fetch origin
+git -C <main checkout> rev-list --count <default branch>..origin/<default branch>
+```
+
+## Step 5: Tie up the loose ends
+
+Do this for each merged PR, in this order, because the plan file may be the only record of what is left.
+
+1. **Follow-ups.**
+   The PR's plan file is `~/.claude/plans/<folder name>-<branch>.md`, with each `/` in the branch written as `-`, plus any other plan file this conversation shows this session writing for that PR.
+   Read it, and save every unticked stage, and any other work this conversation left undone, to the project memory folder your instructions name, in the format they give.
+   Leave out what git history already records.
+   Then read the note back.
+   If there is something to save but no memory folder, or the save failed, list the follow-ups in the report instead, and keep the plan file.
+2. **Stale notes.**
+   Search that memory folder for the PR number, the branch and the folder name.
+   Where a note still calls the PR open, or names a deleted folder or branch as live, edit that note; do not add a second one.
+3. **Plan files.**
+   Other sessions share `~/.claude/plans`, so never use a glob there or guess from a name.
+   Keep the plan if its text is about other work or also covers a PR that is still open, or if its folder stayed because the fetch, the removal or any check other than another PR's `pr` failed.
+   Otherwise look at the plan file and at its sidecar, the same path with `.md` replaced by `.run.jsonl`, if there is one:
+
+   ```
+   ls -l <file>
+   find -L ~/.claude/plans -maxdepth 1 -samefile <file>
+   ```
+
+   `find` lists the file and every symlink to it; delete those with `rm`, each path in full.
+   If `ls` shows that the file is itself a symlink, and this conversation does not show this session writing its target, delete only that link.
+4. **Issues.**
+
+   ```
+   gh pr view <PR URL> --json baseRefName,body,closingIssuesReferences
+   gh repo view <owner>/<repo> --json defaultBranchRef --jq .defaultBranchRef.name
+   ```
+
+   If the PR was merged into a branch other than the default, its work is not on the default branch yet: close nothing, and list the issues its body says it closes as still open.
+   Otherwise read each issue in `closingIssuesReferences` with `gh issue view <issue URL> --json state`, and close the ones still open, in the issue's own repository:
+
+   ```
+   gh issue close <n> --repo <owner>/<repo> --comment "Fixed by <PR URL>"
+   ```
+
+   Never close an issue that the PR or the conversation only mentions; list it.
+
+## Step 6: Report
+
+Three short groups, leaving out an empty one:
+
+- **Deleted**: each folder, branch and process, and each plan file by name.
+- **Kept**: each item and why, and how many commits behind the main checkout is if it was not moved.
+- **Still open**: PRs, issues and follow-ups, saying which follow-ups were saved to memory.
+
+Also say which issues were closed and which notes were corrected.
