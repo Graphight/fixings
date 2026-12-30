@@ -4,6 +4,8 @@
 # Outside a seeded workspace it does nothing.
 git=/opt/homebrew/bin/git
 [ -x "$git" ] || git=/usr/bin/git
+# An inherited GIT_DIR or GIT_OBJECT_DIRECTORY would hide the branches and commits.
+unset $("$git" rev-parse --local-env-vars)
 root=$("$git" -C / config --global eval.root 2>/dev/null) || exit 0
 cd "$root" || exit 0
 state=.stub/state.txt
