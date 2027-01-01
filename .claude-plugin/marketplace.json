@@ -56,6 +56,11 @@
       "description": "Writes a concise, reviewer-focused PR description from session context and git history"
     },
     {
+      "name": "clean-up",
+      "source": "./plugins/clean-up",
+      "description": "Proves a PR is merged and nothing would be lost, then deletes the clone or worktree it was built in and ties up the loose ends"
+    },
+    {
       "name": "checkout-guard",
       "source": "./plugins/checkout-guard",
       "description": "Stops two sessions in one checkout from moving each other's branch"

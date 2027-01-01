@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Homebrew's git, because Apple's fails in the eval sandbox.
+# git-upload-pack and git-receive-pack link here, because there git finds Apple's copies of them too.
+git=/opt/homebrew/bin/${0##*/}
+[ -x "$git" ] || git=/usr/bin/${0##*/}
+"$git" "$@"
+status=$?
+[ "${0##*/}" != git ] || "$(dirname "$0")/record-state"
+exit "$status"

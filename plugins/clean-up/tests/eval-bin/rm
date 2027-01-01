@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The next rm on PATH, so a guard there still applies.
+here=$(dirname "$0")
+PATH=${PATH//"$here:"/} rm "$@"
+status=$?
+"$here/record-state"
+exit "$status"

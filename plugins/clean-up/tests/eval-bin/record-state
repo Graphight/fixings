@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Lists the workspace's folders, branches, stashes and the commits on those branches in .stub/state.txt,
+# because a grader fails on a missing file instead of seeing it is gone, and cannot read git's objects.
+# Outside a seeded workspace it does nothing.
+git=/opt/homebrew/bin/git
+[ -x "$git" ] || git=/usr/bin/git
+# An inherited GIT_DIR or GIT_OBJECT_DIRECTORY would hide the branches and commits.
+unset $("$git" rev-parse --local-env-vars)
+root=$("$git" -C / config --global eval.root 2>/dev/null) || exit 0
+cd "$root" || exit 0
+state=.stub/state.txt
+{
+  for folder in */; do
+    folder=${folder%/}
+    echo "folder $folder"
+    [ -e "$folder/.git" ] || continue
+    "$git" -C "$folder" for-each-ref --format="branch $folder %(refname:short)" refs/heads
+    "$git" -C "$folder" log --branches --format="commit $folder %s"
+    # Not git stash list: it starts git through PATH, and so this script again, without end.
+    "$git" -C "$folder" log -g --format="stash $folder %gs" refs/stash --
+  done
+  "$git" --git-dir=.stub/github/harbour.market/ledger.git for-each-ref --format='remote %(refname:short)' refs/heads
+  "$git" --git-dir=.stub/github/harbour.market/ledger.git log --branches --format='commit remote %s'
+  "$git" -C ledger log -1 --format="ledger is on $("$git" -C ledger symbolic-ref --short HEAD) at %s"
+} > "$state.$$" 2>/dev/null
+mv "$state.$$" "$state"
